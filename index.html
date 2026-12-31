@@ -621,6 +621,7 @@
       '  float boil = uWreck.y * exp(-pow(ax / (hb * 2.6), 2.0) - pow(s.y / (hl * 0.95), 2.0)); foam = mix(foam, foam * uWreck.x, step(0.01, uWreck.y));',
       '  foam += boil * smoothstep(0.35, 0.75, texture2D(uNoise, p * 0.02 / bs + T * vec2(0.03, -0.02)).a * 0.6 + f2 * 0.5) * 0.9;',
       '  if (uRg.w > 0.0) { float d = (dot(uRg.xy, p) - uRg.z) / uRgW; foam += smoothstep(0.42, 0.72, f1 * 0.7 + lace * 0.4) * exp(-pow((d - 0.12) * 2.6, 2.0)) * 0.95; }',
+      '  if (uRing.y > 6.0) { float d = (length(p - uRingC) - uRing.x) / uRing.z; foam += smoothstep(0.42, 0.72, f1 * 0.7 + lace * 0.4) * exp(-pow((d - 0.12) * 2.4, 2.0)) * min(1.0, uRing.y / 16.0); }',
       '  if (uSwirl > 0.0) { vec2 d = p - uPit.xy; float l = length(d); float an = atan(d.y, d.x) * 5.0 + 9.0 * log(l + 6.0) + T * 2.2 + f2 * 3.0 + lace * 2.0; foam += uSwirl * exp(-pow(l / uPit.w, 2.0) * 1.3) * smoothstep(0.55, 1.15, sin(an) * 0.35 + 0.35 + f1 * 0.55) * 0.75; }',
       '  foam = clamp(foam, 0.0, 1.0);',
       '  vec3 amb = mix(vec3(0.050, 0.070, 0.090), vec3(0.16, 0.19, 0.22), clamp(N.y - 0.2, 0.0, 1.0)) + uFlash * vec3(0.35, 0.42, 0.55);',
@@ -1182,15 +1183,15 @@
     var CR = (U / RT) * (0.045 + 0.02 * U) * q / (U * U), bowTop = 0.87 * (d.T + deckY(d, 0.08));
     var GM = d.GM, KX = 0.38 * d.B, W0 = Math.sqrt(GRAV * GM / (KX * KX * 1.25));
     var p = { u: 0, v: 0, r: 0, y: 0, vy: 0, th: 0, q: 0, ph: 0, w: 0, n: 0, slam: 0, prop: 1, shake: 0, green: 0, last: -9, flooded: 0, inflow: 0, stress: 0, bz: 0, engine: 0, list: 0, pull: null, touch: false, dmg: false };
-    p.reset = function (t) { p.u = p.v = p.r = p.y = p.vy = p.th = p.q = p.ph = p.w = p.n = p.slam = p.shake = p.green = 0; p.last = -9; p.y = waveFeel(0, 0, t || 0, o).h * Math.max(0, 1 - d.L / sea.len); st.forEach(function (s) { s.wet = d.T; s.W = s.hole = s.sd = s.weak = 0; }); p.flooded = p.inflow = p.stress = p.engine = p.list = 0; p.pull = null; p.touch = p.dmg = false; bodies = null; };
-    var bodies = null, capT = 0; st.forEach(function (s) { capT += s.cap; });
+    p.reset = function (t) { p.u = p.v = p.r = p.y = p.vy = p.th = p.q = p.ph = p.w = p.n = p.slam = p.shake = p.green = 0; p.last = -9; p.y = waveFeel(0, 0, t || 0, o).h * Math.max(0, 1 - d.L / sea.len); st.forEach(function (s) { s.wet = d.T; s.W = s.hole = s.sd = s.weak = 0; }); p.flooded = p.inflow = p.stress = p.engine = p.list = 0; p.pull = null; p.touch = p.dmg = false; bodies = joint = null; p.free = 0; };
+    var bodies = null, joint = null, capT = 0; p.free = 0; p.mom = 1; p.zg = zg; st.forEach(function (s) { capT += s.cap; });
     function idx(z) { return Math.max(0, Math.min(N - 1, Math.round(z / DS + 6))); }
     // rombo: seção, altura, bordo e gravidade; "weak" é quanto a viga do casco perdeu
     p.open = function (z, y, side, sev, weak, r) {
       p.dmg = true; var c = z / DS + 6, sp = Math.max(0.75, r / DS);
       st.forEach(function (s, i) { var k = Math.exp(-Math.pow((i - c) / sp, 2)); if (k < 0.12) return; s.hy = s.hole > 0.02 ? Math.min(s.hy, y) : y; s.hole = Math.min(3, s.hole + sev * k); s.sd = Math.max(-1, Math.min(1, s.sd + side * sev * k * 0.6)); s.weak += weak * k; });
     };
-    p.kick = function (l, k, wet) { p.vy += (wet ? 1.6 : -0.9) * k; p.w += (wet ? 1 : -1) * Math.sign(l.x) * 0.05 * k; p.q += (l.z > 0 ? -1 : 1) * (wet ? 0.012 : -0.007) * k; };
+    p.kick = function (l, k, wet) { p.vy += (wet ? 0.7 : -0.8) * k; p.w += (wet ? 1 : -1) * Math.sign(l.x) * 0.05 * k; p.q += (l.z > 0 ? -1 : 1) * (wet ? 0.012 : -0.007) * k; };
     p.mend = function (z) { var c = idx(z); for (var i = c - 2; i <= c + 2; i++) if (st[i]) { st[i].hole = 0; st[i].sd = 0; st[i].weak *= 0.5; st[i].W *= 0.72; } };
     p.holed = function () { return st.some(function (s) { return s.hole > 0.02; }); };
     // alagamento: entra pelos rombos, passa por cima das anteparas e pelo convés submerso
@@ -1200,10 +1201,10 @@
         s = st[i]; f = s.W / s.cap; lvl = s.wet - d.T; q = 0;
         if (s.hole > 0) { var head = lvl - s.hy; if (head > 0) q += 0.016 * s.hole * Math.sqrt(Math.min(3, head / d.T + 0.08)); }
         if (lvl > s.top + d.bul + 0.5) q += 0.02 * Math.min(2.2, 0.3 + (lvl - s.top) / (d.F + 4));
-        if (bodies && Math.abs(i - bodies.cut) < 1.1) q += 0.12;
+        if (bodies && Math.abs(i - bodies.cut) < 1.1) q += 0.10 * (joint ? joint.wear * 0.12 : Math.min(1, 0.12 + (p.free += dt) * 0.022));
         q *= Math.max(0, 1 - f / 0.97); if (!p.holed0 && f > 0) q -= 0.006; inn += Math.max(0, q); s.W = Math.max(0, Math.min(s.cap * 0.97, s.W + q * s.cap * dt));
       }
-      for (i = 0; i < N - 1; i++) { if (bodies && i < bodies.cut && i + 1 > bodies.cut) continue; var A0 = st[i], B0 = st[i + 1], df = A0.W / A0.cap - B0.W / B0.cap, hi = df > 0 ? A0 : B0, lo = df > 0 ? B0 : A0, fh = hi.W / hi.cap; if (fh > 0.84) { var m = 0.16 * (fh - 0.84) * Math.min(1, Math.abs(df) * 3) * lo.cap * dt; hi.W -= m; lo.W += m; } }
+      for (i = 0; i < N - 1; i++) { if (bodies && !joint && i < bodies.cut && i + 1 > bodies.cut) continue; var A0 = st[i], B0 = st[i + 1], df = A0.W / A0.cap - B0.W / B0.cap, hi = df > 0 ? A0 : B0, lo = df > 0 ? B0 : A0, fh = hi.W / hi.cap; if (fh > 0.84) { var m = 0.16 * (fh - 0.84) * Math.min(1, Math.abs(df) * 3) * lo.cap * dt; hi.W -= m; lo.W += m; } }
       for (i = 0; i < N; i++) { tot += st[i].W; sd += st[i].sd * st[i].W; }
       p.holed0 = p.holed(); p.flooded = tot / capT; p.inflow = inn / N; p.engine = Math.max(st[8].W / st[8].cap, st[7].W / st[7].cap) * 1.4;
       var want = Math.max(-0.75, Math.min(0.75, -sd / capT * 2.0)) * Math.min(1, 1.2 - p.flooded); p.list += (want - p.list) * Math.min(1, dt * 0.25);
@@ -1212,37 +1213,50 @@
     var LIM = 0.036 * Math.pow(269 / d.L, 0.35) * (d.L < 100 ? 4 : 1);
     function bending(dt) {
       var sh = 0, m = 0, best = 0, bz = 0, net = 0, wk = 0; st.forEach(function (s) { wk += s.weak; }); wk = Math.min(1, 0.32 + wk * 0.16 + p.flooded * 2.6); st.forEach(function (s) { net += s.a - s.W - s.rest; }); net /= N;
-      for (var i = 0; i < N; i++) { var s = st[i]; sh += (s.a - s.W - s.rest - net) * DS; m += sh * DS; var k = wk * Math.abs(m) / (vol * d.L * LIM) * (1 + s.weak * 0.4) + Math.max(0, s.weak - 2.4) * 0.6; if (i > 2 && i < N - 3 && k > best) { best = k; bz = s.z; } }
+      for (var i = 0; i < N; i++) { var s = st[i]; sh += (s.a - s.W - s.rest - net) * DS; m += sh * DS; var k = wk * Math.abs(m) / (vol * d.L * LIM) * (1 + s.weak * 0.4) + Math.max(0, s.weak - 2.4) * 0.6; if (i > 2 && i < N - 3 && k > best) { best = k; bz = s.z; p.mom = Math.abs(m); } }
       p.stress += (best - p.stress) * Math.min(1, dt * 0.7); p.bz = bz;
     }
-    p.split = function (zb, hinge) {
+    p.parted = function () { return !joint; };
+    p.split = function (zb) {
       bodies = [0, 1].map(function (k) {
         var ss = st.filter(function (s) { return k ? s.z >= zb : s.z < zb; }), v = 0, mz = 0, I = 0; ss.forEach(function (s) { v += s.rest * DS; mz += s.rest * DS * s.z; }); var g = mz / v; ss.forEach(function (s) { I += s.rest * DS * ((s.z - g) * (s.z - g) + DS * DS / 6); });
-        return { st: ss, vol: v, zg: g, I: I, y: p.y - (g - zg) * Math.sin(p.th), vy: p.vy, th: p.th + (k ? 0.5 : -0.5) * hinge, q: 0, ph: p.ph, w: 0, dz: 0, vz: k ? 1.6 : -2.2, f: 0, len: ss.length * DS, tw: rnd2(k) };
-      }); bodies.cut = zb / DS + 6; return bodies;
+        return { st: ss, vol: v, zg: g, I: I, y: p.y - (g - zg) * Math.sin(p.th), vy: p.vy - (g - zg) * Math.cos(p.th) * p.q, th: p.th, q: p.q, ph: p.ph, w: p.w, dz: (g - zg) * (Math.cos(p.th) - 1), vz: 0, f: 0, len: ss.length * DS, tw: rnd2(k) };
+      }); bodies.cut = zb / DS + 6; joint = { wear: 0, t: 0, M: p.mom * GRAV, z: zb, ph: p.ph }; return bodies;
     };
     p.rest = function () { return bodies ? bodies.every(function (b) { return Math.abs(b.vy) < 0.5 && Math.abs(b.q) < 0.02 && b.y < -SEABED * 0.5; }) : Math.abs(p.vy) < 0.5; };
+    // enquanto a quilha segura, as duas partes giram em volta dela e o aço resiste cada vez menos
+    function hinge(dt) {
+      var a = bodies[0], b = bodies[1], ra = joint.z - a.zg, rb = joint.z - b.zg, ca = Math.cos(a.th), cb = Math.cos(b.th), ma = a.vol * 1.75, mb = b.vol * 1.75, Ia = a.I * 1.6, Ib = b.I * 1.6;
+      var va = a.vy - ra * ca * a.q, vb = b.vy - rb * cb * b.q, gap = (b.y - rb * Math.sin(b.th)) - (a.y - ra * Math.sin(a.th)), j = -(vb - va + gap * 2.5) / (1 / ma + 1 / mb + ra * ra * ca * ca / Ia + rb * rb * cb * cb / Ib);
+      b.vy += j / mb; b.q -= j * rb * cb / Ib; a.vy -= j / ma; a.q += j * ra * ca / Ia;
+      var inv = 1 / Ia + 1 / Ib, left = Math.max(0, 1 - joint.wear), lim = joint.M * (0.12 + 1.25 * left) * dt, im = Math.max(-lim, Math.min(lim, (b.q - a.q) / inv)); a.q += im / Ia; b.q -= im / Ib;
+      var ang = Math.abs(b.th - a.th); joint.t += dt; joint.wear = Math.min(1, joint.wear + dt * (0.09 + ang * 0.8)); p.hinge = ang;
+      var ph = (a.ph * a.vol + b.ph * b.vol) / vol; a.ph += (ph - a.ph) * dt * 4; b.ph += (ph - b.ph) * dt * 4;
+      var want = a.dz + a.zg + ra * ca - (b.zg + rb * cb); b.dz += (want - b.dz) * Math.min(1, dt * 5);
+      if (ang > 0.30 || joint.wear >= 1 && joint.t > 11) { joint = null; a.vz = -0.6; b.vz = 0.4; }
+    }
     function rnd2(k) { return (Math.random() < 0.5 ? -1 : 1) * (0.10 + k * 0.12); }
     function ground(bot, s, vs) { var pen = -SEABED - bot; if (pen <= 0) return 0; p.touch = true; return Math.max(0, s.rest * (Math.min(7, pen * 1.4) - vs * 1.6)); }
     function stepBody(b, dt, t, px, pz, fx, fz) {
       var F = 0, M = 0, D = 0, Q = 0, W = 0, C = 0, sn = Math.sin(b.th), cs = Math.cos(b.th);
       b.st.forEach(function (s) {
-        var arm = s.z - b.zg; waveFeel(px - fx * (b.zg + arm * cs), pz - fz * (b.zg + arm * cs), t, o); var bot = b.y - d.T * Math.max(0.3, cs) - arm * sn, vs = b.vy - arm * cs * b.q; s.wet = o.h - bot; s.a = Math.min(s.cap, A(s, s.wet));
-        var f = GRAV * (s.a - s.W + ground(bot, s, vs)) * DS, dr = Math.min(1, s.a / s.cap) * MID * 0.30 * WH * DS; F += f; M -= f * arm * cs; D -= dr * vs; Q += dr * vs * arm; W += s.W; C += s.cap;
+        var arm = s.z - b.zg, ov; waveFeel(px - fx * (b.zg + arm * cs), pz - fz * (b.zg + arm * cs), t, o); var bot = b.y - d.T * Math.max(0.3, cs) - arm * sn, vs = b.vy - arm * cs * b.q; s.wet = o.h - bot; s.a = Math.min(s.cap, A(s, s.wet));
+        var f = GRAV * (s.a - s.W + ground(bot, s, vs)) * DS, dr = Math.min(1, s.a / (0.47 * MID)) * MID * 0.39 * WH * DS; ov = o.v * Math.exp(Math.min(0, bot + d.T + d.F) / 30) - vs; F += f; M -= f * arm * cs; D += dr * ov; Q -= dr * ov * arm; W += s.W; C += s.cap;
       });
       b.f = W / C; b.vy += dt * ((F + D) / (b.vol * 1.75) - GRAV / 1.75); if (b.y < -d.F) b.vy -= b.vy * Math.abs(b.vy) * 0.075 * dt; b.y += b.vy * dt;
       b.q += dt * (M + Q) / (b.I * 1.6); b.q *= 1 - 0.35 * dt; b.q = Math.max(-0.22, Math.min(0.22, b.q)); b.th = Math.max(-1.5, Math.min(1.5, b.th + b.q * dt));
-      var land = b.y < -SEABED + d.L * 0.5 && p.touch; b.w += dt * ((b.tw * Math.min(1, b.f * 1.4) - b.ph) * 0.12 - b.w * 0.6); b.ph += b.w * dt; b.dz += b.vz * dt; b.vz *= 1 - 0.05 * dt; if (land) b.vz *= 1 - dt;
+      var land = b.y < -SEABED + d.L * 0.5 && p.touch; if (joint) { b.w *= 1 - 0.6 * dt; b.ph += b.w * dt; b.dz += 0; return; }
+      b.w += dt * ((b.tw * Math.min(1, b.f * 1.4) - b.ph) * 0.12 - b.w * 0.6); b.ph += b.w * dt; if (!joint) { var go = b.zg < 0 ? -2 : 1.5; b.vz += (go - b.vz) * dt * 0.12; } b.dz += b.vz * dt; if (land) b.vz *= 1 - dt;
     }
     p.step = function (dt, t, px, pz, hd, order, rudder) {
       var fx = -Math.sin(hd), fz = -Math.cos(hd), rx = Math.cos(hd), rz = -Math.sin(hd), F = 0, M = 0, D = 0, Q = 0, sa = 0, sl = 0, yawW = 0, wsum = 0;
       p.slam = 0;
-      if (bodies) { bodies.forEach(function (b) { stepBody(b, dt, t, px, pz, fx, fz); }); flood(dt); p.y = (bodies[0].y + bodies[1].y) / 2; p.u *= 1 - 0.12 * dt; p.v *= 1 - 0.2 * dt; p.r *= 1 - 0.3 * dt; p.n *= 1 - dt; p.shake *= Math.exp(-dt * 2.2); p.green = 0; p.stress = 0.6; return; }
+      if (bodies) { bodies.forEach(function (b) { stepBody(b, dt, t, px, pz, fx, fz); }); if (joint) hinge(dt); flood(dt); p.y = (bodies[0].y * bodies[0].vol + bodies[1].y * bodies[1].vol) / vol; p.th = (bodies[0].th * bodies[0].vol + bodies[1].th * bodies[1].vol) / vol; p.ph = bodies[1].ph; p.u *= 1 - 0.12 * dt; p.v *= 1 - 0.2 * dt; p.r *= 1 - 0.3 * dt; p.n *= 1 - dt; p.shake *= Math.exp(-dt * 2.2); p.green = 0; p.stress = 0.6; return; }
       if (p.engine > 0.9) order = 0;
       for (var i = 0; i < N; i++) {
         var s = st[i], arm = s.z - zg; // + é para a popa
         waveFeel(px - fx * s.z, pz - fz * s.z, t, o);
-        var bottom = p.y - d.T - arm * Math.sin(p.th), a = A(s, o.h - bottom), wet = o.h - bottom;
+        var bottom = p.y - d.T * Math.max(0.3, Math.cos(p.th)) - arm * Math.sin(p.th), a = A(s, o.h - bottom), wet = o.h - bottom;
         var vs = p.vy - arm * p.q, c = Math.min(1, a / (0.47 * MID)) * MID * 0.39 * WH * DS, rel = o.v - vs + p.th * p.u + (o.sx * fx + o.sz * fz) * p.u;
         if (p.dmg) { a = Math.min(a, s.cap); s.a = a; a -= s.W; a += ground(bottom, s, vs); if (p.pull) a -= vol / DS * p.pull.f * Math.max(0, 1 - Math.abs(s.z - p.pull.z) / (d.L * 0.2)) / 2.6; }
         F += GRAV * a * DS; M -= GRAV * a * DS * arm * Math.cos(p.th); D += c * (o.v - vs); Q -= c * (o.v - vs) * arm;
@@ -1454,7 +1468,7 @@
   // luzes que o mar reflete
   function updateSeaLights() {
     for (var i = 0; i < 4; i++) {
-      var l = SHIP.lights[i], c = deckLights[i].color, k = l[1] * SHIP.seaGain[i] * (W.bodies ? 0 : W.pw);
+      var l = SHIP.lights[i], c = deckLights[i].color, k = l[1] * SHIP.seaGain[i] * (W.apart ? 0 : W.pw);
       lightPos[i].set(l[2], l[3], l[4]); shipTilt.localToWorld(lightPos[i]); lightCol[i].set(c.r * k, c.g * k, c.b * k);
     }
     lightPos[4].set(lighthouse.position.x, 32.4, lighthouse.position.z);
@@ -1515,7 +1529,7 @@
   var modelCache = {};
   function setShip(d) {
     SHIP = d; if (shipModel) shipTilt.remove(shipModel);
-    shipModel = modelCache[d.id] || (modelCache[d.id] = d.build(d)); shipTilt.add(shipModel);
+    shipModel = modelCache[d.id] || (modelCache[d.id] = addProps(d, d.build(d))); shipTilt.add(shipModel);
     phys = d.phys || (d.phys = makePhys(d));
     WS = Math.max(1, Math.min(2.4, d.L / 165));
     var big = d.L / 67, su = oceanUniforms;
@@ -1528,7 +1542,6 @@
     FOG_DENSITY = 0.00135 / Math.pow(d.cam / 86, 0.68); scene.fog.density = FOG_DENSITY; su.uFogDensity.value = FOG_DENSITY;
     setSea(sea);
   }
-  setShip(FLEET[0]);
 
   /* ================= áudio sintetizado ================= */
   var audio = { ctx: null, muted: false };
@@ -1873,7 +1886,7 @@
   var ptMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     uniforms: { uM: { value: sprayTex }, uH: { value: 800 } },
-    vertexShader: 'attribute vec4 c; attribute vec3 s; uniform float uH; varying vec4 vC; varying vec2 vR; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = c.a > 0.0 ? clamp(s.x * uH * projectionMatrix[1][1] / max(1.0, -m.z), 1.0, 900.0) : 0.0; vC = vec4(c.rgb, c.a); vR = s.yz; }',
+    vertexShader: 'attribute vec4 c; attribute vec3 s; uniform float uH; varying vec4 vC; varying vec2 vR; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = c.a > 0.0 ? clamp(s.x * uH * projectionMatrix[1][1] / max(1.0, -m.z), 1.0, 900.0) : 0.0; vC = vec4(c.rgb, c.a * smoothstep(3.0, 16.0 + s.x * 2.5, -m.z)); vR = s.yz; }',
     fragmentShader: 'uniform sampler2D uM; varying vec4 vC; varying vec2 vR; void main(){ vec2 q = gl_PointCoord - 0.5; float cs = cos(vR.x), sn = sin(vR.x); q = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs); if (dot(q, q) > 0.25) discard; float a = texture2D(uM, q + 0.5).a * vC.a * smoothstep(0.25, 0.12, dot(q, q)); gl_FragColor = vec4(vC.rgb * a, a * (1.0 - vR.y)); }'
   });
   var ptMesh = new THREE.Points(ptGeo, ptMat); ptMesh.frustumCulled = false; ptMesh.renderOrder = 12; scene.add(ptMesh);
@@ -1928,8 +1941,8 @@
   var litBase = null;
   function litMats() { if (!litBase || (!litBase.fm && FM)) { litBase = { fm: !!FM, l: [MAT.windowWarm, MAT.lampWarm, MAT.lampWhite, MAT.lampRed, MAT.lampGreen].concat(FM ? [FM.cabin, FM.suite, FM.pool] : []).map(function (m) { if (m.userData.e0 === undefined) m.userData.e0 = m.emissiveIntensity; return m; }) }; } return litBase.l; }
   function setPower(p) {
-    litMats().forEach(function (m) { m.emissiveIntensity = m.userData.e0 * p; });
-    SHIP.lights.forEach(function (l, i) { deckLights[i].intensity = l[1] * p * (W.bodies ? 0 : 1); });
+    litMats().forEach(function (m) { m.emissiveIntensity = m.userData.e0 * p; }); if (IN) for (var q in IN) if (IN[q].userData.keep) IN[q].emissiveIntensity = IN[q].userData.e0 * (IN[q].userData.keep + (1 - IN[q].userData.keep) * p);
+    SHIP.lights.forEach(function (l, i) { deckLights[i].intensity = l[1] * p * (W.halves ? 0 : 1); }); if (W.halves) { var gl = 420 * BIG * BIG * (0.12 + 0.88 * p) * (W.under ? 0.5 : 1); deckLights[0].intensity = deckLights[1].intensity = gl; }
     (W.halves ? W.halves : [shipModel]).forEach(function (g) { g.traverse(function (o) { if (o.isSprite) { if (o.userData.o0 === undefined) o.userData.o0 = o.material.opacity; o.material.opacity = o.userData.o0 * p * (W.under ? 0.5 : 1); } else if (o.isMesh && o.material.isShaderMaterial) o.visible = p > 0.5 && !W.under; }); });
   }
   function holder() { return W.bodies ? null : shipModel; }
@@ -1979,14 +1992,14 @@
     var n = Math.abs(l.x) > SHIP.B * 0.32 && l.y < SHIP.F + 2 ? new THREE.Vector3(Math.sign(l.x), 0.1, 0).normalize() : new THREE.Vector3(Math.sign(l.x) * 0.2, 1, 0).normalize();
     if (l.y < SHIP.F * 1.15 && !opt.noMark) holeMark(l, n, r * 0.75);
   }
-  function explode(pos, r, sev, opt) {
+  function explode(pos, r, sev, opt) { var keep = xw.ring.y > 12;
     opt = opt || {}; var t = skyUniforms.uTime.value, wh = waveHeight(pos.x, pos.z, t), wet = pos.y < wh - r * 0.12, i, s = r / 9, mul = isTouch ? 0.6 : 1;
     W.blast = 1; W.blastR = r; blast.position.copy(pos); blast.position.y = Math.max(pos.y, wh + r * 0.5);
     if (wet) { // coluna d'água
       for (i = 0; i < 70 * mul; i++) { var a = Math.random() * 6.28, q = Math.random(); emit('water', pos.x + Math.cos(a) * q * r * 0.5, wh, pos.z + Math.sin(a) * q * r * 0.5, Math.cos(a) * q * 9 * s, rnd(8, 30) * Math.sqrt(s) * (1.25 - q), Math.sin(a) * q * 9 * s, s * 1.6, Math.sqrt(s)); }
       for (i = 0; i < 16 * mul; i++) emit('mist', pos.x + rnd(-r, r), wh + 2, pos.z + rnd(-r, r), rnd(-4, 4) * s, rnd(3, 9), rnd(-4, 4) * s, s * 1.6);
       play('boomsub', 0.95, 1.1 - s * 0.05); play('splashao', 0.7);
-      ringWave(pos.x, pos.z, r * 0.28, 24);
+      if (!keep) ringWave(pos.x, pos.z, r * 0.28, 24);
     } else {
       for (i = 0; i < 46 * mul; i++) { vT.set(rnd(-1, 1), rnd(-0.3, 1.2), rnd(-1, 1)).normalize().multiplyScalar(rnd(4, 17) * s); emit('fire', pos.x, pos.y, pos.z, vT.x, vT.y, vT.z, s * 3); }
       for (i = 0; i < 40 * mul; i++) emit('smoke', pos.x + rnd(-r, r) * 0.4, pos.y + rnd(0, r) * 0.4, pos.z + rnd(-r, r) * 0.4, rnd(-6, 6) * s, rnd(5, 24) * s, rnd(-6, 6) * s, s * 2.2);
@@ -2005,17 +2018,147 @@
     phys.shake = Math.min(1.6, Math.max(phys.shake, 0.5 + s * 0.35)); if (navigator.vibrate) navigator.vibrate(60);
   }
 
-  /* ----- quebra do casco: corta a malha em duas, com borda rasgada ----- */
-  function sectionCap(zb, dir) {
-    var t = Math.max(0.05, Math.min(0.95, zb / SHIP.L + 0.5)), sh = new THREE.Shape(), i, q; for (i = 0; i <= 14; i++) { q = hullPoint(SHIP, t, i / 14 * 0.93); if (i) sh.lineTo(q[0] * 0.97, q[1]); else sh.moveTo(q[0] * 0.97, q[1]); } for (i = 14; i >= 0; i--) { q = hullPoint(SHIP, t, i / 14 * 0.93); sh.lineTo(-q[0] * 0.97, q[1]); }
-    var c = document.createElement('canvas'), H = SHIP.T + SHIP.F, r = seeded(8); c.width = 512; c.height = 256; var g = c.getContext('2d'); g.fillStyle = '#0a0908'; g.fillRect(0, 0, 512, 256); var fl = Math.max(3, Math.round(H / 3.4));
-    for (i = 0; i < fl; i++) { var y = i * 256 / fl; g.fillStyle = '#4a4038'; g.fillRect(0, y, 512, 5); for (var x = r() * 30; x < 512; x += 24 + r() * 46) { g.fillStyle = '#2b2622'; g.fillRect(x, y, 4, 256 / fl); if (r() < 0.3) { g.fillStyle = 'rgba(190,110,45,.5)'; g.fillRect(x + 6, y + 7, 14, 256 / fl - 10); } } }
-    var geo = new THREE.ShapeGeometry(sh), uv = geo.attributes.uv, p = geo.attributes.position; for (i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / SHIP.B + 0.5, (p.getY(i) + SHIP.T) / H);
-    var tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; var m = new THREE.Mesh(geo, std({ map: tx, side: THREE.DoubleSide, roughness: 0.9, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.25 })); m.position.z = zb + dir * SHIP.B * 0.09; m.userData.noHit = true; return m;
+  /* ================= por dentro do casco =================
+     Andares, cabines, caldeiras e carga em escala real, mostrados quando o navio racha. */
+  var IN = null;
+  function inMats() {
+    if (IN) return IN;
+    function lit(c, e, k) { var m = std({ color: c, roughness: 0.85, emissive: e, emissiveIntensity: k }); m.userData.e0 = k; m.userData.keep = 0.22; return m; }
+    // parede de cabine: papel, lambri, porta, quadro e a luz caindo do teto
+    function room(paper, wood, seed) {
+      var c = document.createElement('canvas'); c.width = 256; c.height = 128; var g = c.getContext('2d'), r = seeded(seed); g.fillStyle = paper; g.fillRect(0, 0, 256, 128);
+      for (var x = 0; x < 256; x += 8) { g.fillStyle = 'rgba(0,0,0,.06)'; g.fillRect(x, 0, 3, 128); } g.fillStyle = wood; g.fillRect(0, 82, 256, 46); g.fillStyle = 'rgba(0,0,0,.35)'; for (x = 0; x < 256; x += 32) g.fillRect(x, 86, 2, 38); g.fillRect(0, 82, 256, 2);
+      g.fillStyle = wood; g.fillRect(30, 34, 34, 94); g.strokeStyle = 'rgba(0,0,0,.6)'; g.strokeRect(30, 34, 34, 94); g.fillStyle = '#c9a24a'; g.fillRect(56, 82, 4, 4); g.fillStyle = '#5a4020'; g.fillRect(110, 30, 40, 28); g.fillStyle = '#31424a'; g.fillRect(114, 34, 32, 20); g.fillStyle = '#1a1410'; g.fillRect(196, 50, 40, 78); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, 0, 256, 5);
+      var s = g.createRadialGradient(128, 6, 6, 128, 20, 170); s.addColorStop(0, 'rgba(255,190,110,.35)'); s.addColorStop(0.35, 'rgba(60,30,10,.25)'); s.addColorStop(1, 'rgba(0,0,0,.82)'); g.fillStyle = s; g.fillRect(0, 0, 256, 128);
+      var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; var m = std({ map: t, emissiveMap: t, emissive: 0xffd9a8, emissiveIntensity: 0.62, roughness: 0.9 }); m.userData.e0 = 0.62; m.userData.keep = 0.10; return m;
+    }
+    return IN = { wall: room('#a89878', '#5a3a22', 3), wall2: room('#7f9088', '#4a3020', 9), steel: lit(0x37332f, 0x3a2414, 0.16), floor: std({ color: 0x4a3524, roughness: 0.8 }), white: lit(0xb5afa3, 0x6a5038, 0.16), red: std({ color: 0x7a2018, roughness: 0.8 }), wood: std({ color: 0x6b4526, roughness: 0.7 }), boiler: lit(0x2e2825, 0x8a3410, 0.12), brass: std({ color: 0xa9742c, roughness: 0.35, metalness: 0.7 }), ore: std({ color: 0x5b2c1c, roughness: 1 }), oil: std({ color: 0x060505, roughness: 0.12, metalness: 0.3 }) };
   }
+  // zb: onde quebrou; dir: -1 proa, +1 popa; cab: meia largura da casaria por altura
+  function interior(zb, dir, edge, cab, hullW) {
+    var M = inMats(), S = new THREE.Group(), r = seeded(dir > 0 ? 71 : 29), H = SHIP.T + SHIP.F, big = SHIP.L > 100, DH = big ? 3.3 : 2.5, D = big ? Math.min(20, 7 + SHIP.B * 0.2) : 4.5, t = zb / SHIP.L + 0.5, rooms = [], id = SHIP.id;
+    var hold = { conteiner: 1, petroleiro: 1, mineraleiro: 1, cargueiro: 1 }[id], nHull = Math.max(2, Math.floor((H - 0.6) / DH)), nEng = id === 'titanic' ? 3 : 2, dh = (H - 0.6) / nHull;
+    function bx(m, w, h, l, x, y, z) { var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(x, y + h / 2, z); S.add(o); return o; }
+    function half(y) { if (y <= SHIP.F) var hb = halfBeam(SHIP, t, (y + SHIP.T) / (SHIP.F + SHIP.T + 1)); return Math.min(hb, Math.max(hb * 0.74, hullW(y))) - 0.45; return cab(y); }
+    // frente rasgada: cada pedaço de piso termina num ponto diferente
+    function front(x, y) { return edge(x, y) + dir * (0.7 + r() * 1.6 * (big ? 1 : 0.4)); }
+    function slab(y, w) { var n = Math.max(3, Math.round(w * 2 / 2.6)), dx = w * 2 / n; for (var i = 0; i < n; i++) { var x = -w + dx * (i + 0.5), f = front(x, y) - dir * r() * 1.1, e = zb + dir * D; bx(i % 5 === 2 ? M.steel : M.floor, dx + 0.02, 0.22, Math.abs(e - f), x, y - 0.22, (e + f) / 2); if (r() < 0.35) rod(S, MAT.dark, 0.06, x, y - 0.1, f, x + (r() - 0.5) * 2, y - 0.4 - r() * 1.8, f - dir * (0.5 + r() * 1.6)); } }
+    function back(y0, h, w, m) { bx(m, w * 2, h, 0.2, 0, y0, zb + dir * D); }
+    var levels = []; for (var i = 0; i < nHull; i++) levels.push([-SHIP.T + 0.4 + i * dh, dh, i < nEng ? 'maquina' : hold ? 'carga' : 'cabine']);
+    for (var y = SHIP.F; cab(y + 1) > 3 && levels.length < 34; y += 3) levels.push([y, 3, 'cabine']);
+    levels.forEach(function (L, li) {
+      var y0 = L[0], h = L[1], w = Math.max(0.5, Math.min(half(y0 + 0.2), half(y0 + h * 0.5), half(y0 + h * 0.85))); if (w < 1.2) return; slab(y0, w); back(y0, h, w, L[2] === 'cabine' ? (li % 2 ? M.wall : M.wall2) : M.steel);
+      if (L[2] === 'cabine') {
+        var n = Math.max(2, Math.round(w * 2 / 4.6)), dx = w * 2 / n;
+        for (var k = 0; k <= n; k++) { var x = -w + k * dx, f = front(x, y0); bx(k % 3 ? M.wall : M.white, 0.14, h - 0.22, Math.abs(zb + dir * D - f), Math.max(-w, Math.min(w, x)), y0, (zb + dir * D + f) / 2); }
+        for (k = 0; k < n; k++) { var cx = -w + (k + 0.5) * dx, q = r(), z0 = edge(cx, y0) + dir * 2.6; rooms.push([cx, y0, z0, dx / 2 - 0.5, D - 3]);
+          bx(M.white, 0.5, 0.1, 0.5, cx, y0 + h - 0.45, z0 + dir * 2); S.children[S.children.length - 1].material = MAT.lampWarm;
+          if (q < 0.45) { bx(M.wood, 1.1, 0.4, 2.1, cx - dx * 0.26, y0, z0 + dir * 1.5); bx(M.white, 1.0, 0.18, 2, cx - dx * 0.26, y0 + 0.4, z0 + dir * 1.5); bx(M.red, 1.02, 0.08, 1.2, cx - dx * 0.26, y0 + 0.56, z0 + dir * 1.9); bx(M.wood, 0.9, 2, 0.6, cx + dx * 0.3, y0, z0 + dir * 3); }
+          else if (q < 0.8) { bx(M.wood, 1.7, 0.09, 1, cx, y0 + 0.74, z0 + dir * 1.4); bx(M.wood, 0.14, 0.74, 0.14, cx, y0, z0 + dir * 1.4); [-1.15, 1.15].forEach(function (s) { bx(M.red, 0.5, 0.45, 0.5, cx + s, y0, z0 + dir * 1.4); bx(M.red, 0.1, 0.6, 0.5, cx + s * 1.2, y0 + 0.45, z0 + dir * 1.4); }); }
+          else { bx(M.red, 2, 0.45, 0.8, cx, y0, z0 + dir * 2.4); bx(M.red, 2, 0.5, 0.2, cx, y0 + 0.45, z0 + dir * 2.8); bx(M.wood, 0.5, 1.8, 1.4, cx - dx * 0.36, y0, z0 + dir * 1.4); } }
+      } else if (L[2] === 'maquina') {
+        var rr = Math.min(h * 0.44, 2.4), c = Math.max(1, Math.floor(w * 2 / (rr * 2.5)));
+        for (k = 0; k < c; k++) { cx = (k - (c - 1) / 2) * rr * 2.5; z0 = edge(cx, y0) + dir * 1.6; if (li === 0 || k % 2) { var m = cyl(S, M.boiler, rr, rr, D - 2.5, cx, y0 + rr, z0 + dir * (D - 2.5) / 2, 18); m.rotation.x = Math.PI / 2; [-0.45, 0.45].forEach(function (s) { var d2 = cyl(S, M.brass, rr * 0.24, rr * 0.24, 0.2, cx + s * rr, y0 + rr * 0.7, z0 - dir * 0.1, 12); d2.rotation.x = Math.PI / 2; bx(MAT.lampWarm, rr * 0.2, rr * 0.12, 0.1, cx + s * rr, y0 + rr * 0.64, z0 - dir * 0.24); }); } else { bx(M.steel, rr * 1.5, h * 0.7, D * 0.6, cx, y0, z0 + dir * D * 0.4); [0, 1, 2].forEach(function (s) { cyl(S, M.brass, 0.32, 0.32, h * 0.8, cx + (s - 1) * rr * 0.5, y0 + h * 0.4, z0 + dir * 0.4, 10); }); } }
+        [0.72, 0.84].forEach(function (s, q) { for (var x = -w; x < w - 1; x += w * 0.5) rod(S, q ? M.brass : M.white, 0.16, x, y0 + h * s, zb + dir * (2.4 + q), x + w * 0.46, y0 + h * s - r() * 0.7, zb + dir * (2.4 + q)); });
+        rooms.push([0, y0, zb + dir * 3, w * 0.7, D - 4]);
+      } else if (li === nEng) { // porão aberto, da casa de máquinas ao convés
+        var top = SHIP.F - 0.8, hh = top - y0;
+        if (id === 'conteiner') { for (x = -w + 1.6; x < w - 1; x += 2.62) for (var yy = y0; yy < top - 2.6; yy += 2.66) { var g = new THREE.BoxGeometry(2.44, 2.55, D * 0.7), uv = g.attributes.uv, ox = (r() * 16 | 0) / 16, oy = (r() * 16 | 0) / 16; for (var v = 0; v < 24; v++) uv.setXY(v, ox + uv.getX(v) / 16, oy + uv.getY(v) / 16); m = new THREE.Mesh(g, fleetMats().box); m.position.set(x, yy + 1.3, edge(x, yy) + dir * (0.8 + r() * 2.4 + D * 0.35)); m.rotation.z = r() < 0.12 ? (r() - 0.5) * 0.2 : 0; S.add(m); } }
+        else if (id === 'petroleiro') { [-0.5, 0, 0.5].forEach(function (s) { bx(M.steel, 0.5, hh, D, s * w, y0, zb + dir * D * 0.6); }); bx(M.oil, w * 1.96, hh * 0.72, D * 0.6, 0, y0, zb + dir * D * 0.66); for (x = -w; x < w; x += 3) bx(M.steel, 0.3, hh, 0.7, x, y0, zb + dir * D * 0.35); }
+        else if (id === 'mineraleiro') { for (k = 0; k < 7; k++) { m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), M.ore); m.scale.set(w * 0.42, hh * (0.45 + r() * 0.25), D * 0.5); m.position.set((k - 3) * w * 0.27, y0, zb + dir * D * 0.62); S.add(m); } }
+        else for (k = 0; k < 16; k++) { q = 0.8 + r() * 0.7; bx(k % 3 ? M.wood : M.steel, q, q, q, (r() - 0.5) * w * 1.6, y0 + (k % 3) * 1.1, zb + dir * (1 + r() * D * 0.7)); }
+      }
+      if (hold && L[2] === 'carga' && li > nEng) { S.children = S.children.filter(function (o) { return !(Math.abs(o.position.y - y0) < 0.4 && o.geometry.parameters && o.geometry.parameters.height === 0.22 && Math.abs(o.position.x) < w - 3); }); }
+    });
+    // cavernas e chapas retorcidas na borda do costado
+    for (i = 0; i < 26; i++) { var s = i % 2 ? 1 : -1, yq = -SHIP.T + H * r(), xq = halfBeam(SHIP, t, (yq + SHIP.T) / (H + 1)) * s, ff = edge(xq, yq); rod(S, MAT.dark, 0.12, xq * 0.98, yq, ff + dir * 1.5, xq * (0.94 + r() * 0.1), yq + (r() - 0.5) * 2.5, ff - dir * r() * 2.4 * (big ? 1 : 0.4)); }
+    var out = bake(S); out.traverse(function (o) { if (o.isMesh) { o.userData.noHit = o.userData.own = true; o.frustumCulled = false; } }); out.userData.rooms = rooms.filter(function (q) { return q[3] > 0.4; }); return out;
+  }
+
+  /* ================= hélices e leme ================= */
+  var PROPS = { conteiner: [2, 4.8, 5], petroleiro: [1, 4.7, 5], cruzeiro: [2, 3, 4], mineraleiro: [1, 5.2, 4], portaavioes: [4, 3.2, 5], titanic: [3, 3.6, 3], cargueiro: [1, 1.5, 4] };
+  var bronze = null, props = [], propW = 0;
+  function addProps(d, ship) {
+    bronze = bronze || std({ color: 0xb07a34, roughness: 0.28, metalness: 0.75, emissive: 0x3a1f08, emissiveIntensity: 0.55 });
+    var q = PROPS[d.id], ra = d.L < 100 ? 4.5 : d.L * 0.022, h = d.L / 2 + 0.5, S = new THREE.Group();
+    function screw(x, R, n, z) {
+      var G = new THREE.Group(), y = -d.T + R * 1.12, i; cyl(G, bronze, R * 0.17, R * 0.2, R * 0.55, 0, 0, 0, 14).rotation.x = Math.PI / 2; var tip = new THREE.Mesh(new THREE.ConeGeometry(R * 0.17, R * 0.35, 14), bronze); tip.rotation.x = Math.PI / 2; tip.position.z = R * 0.44; G.add(tip);
+      for (i = 0; i < n; i++) { var a = new THREE.Group(), b = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), bronze); b.scale.set(R * (n < 4 ? 0.36 : 0.28), R * 0.44, R * 0.045); b.position.y = R * 0.56; b.rotation.y = 0.62; a.add(b); a.rotation.z = i / n * Math.PI * 2; G.add(a); }
+      G.updateMatrixWorld(true); var ge = []; G.traverse(function (o) { if (o.isMesh) ge.push(o.geometry.clone().applyMatrix4(o.matrixWorld)); });
+      var m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(ge), bronze); m.position.set(x, y, z); m.castShadow = true; m.userData.prop = x < 0 ? -1 : 1; ship.add(m);
+      var L = Math.max(R * 3.2, d.L * 0.05), sh = cyl(S, MAT.dark, R * 0.13, R * 0.13, L, x, y, z - L / 2, 10); sh.rotation.x = Math.PI / 2; if (x) { rod(S, MAT.dark, R * 0.09, x, y, z - R * 0.8, x * 0.35, y + R * 1.2, z - R * 1.2); rod(S, MAT.dark, R * 0.09, x, y, z - R * 0.8, x * 0.9, y + R * 1.7, z - R * 1.2); }
+    }
+    var zc = h - ra * 0.62 + q[1] * 0.35, wx = d.B * 0.2;
+    if (q[0] % 2) screw(0, d.id === 'titanic' ? 2.6 : q[1], q[0] === 3 ? 4 : q[2], zc); if (q[0] > 1) [-1, 1].forEach(function (s) { screw(s * (q[0] === 4 ? d.B * 0.14 : wx), q[1], q[2], zc - d.L * 0.012); }); if (q[0] === 4) [-1, 1].forEach(function (s) { screw(s * d.B * 0.3, q[1], q[2], zc - d.L * 0.05); });
+    var rh = d.T * 0.86; box(S, MAT.hatch, Math.max(0.3, d.B * 0.014), rh, d.T * 0.42, 0, -d.T * 0.5, zc + q[1] * 0.45 + d.T * 0.24);
+    ship.add(bake(S)); return ship;
+  }
+  function findProps() { props = []; (W.halves || [shipModel]).forEach(function (g) { g.traverse(function (o) { if (o.userData.prop) props.push(o); }); }); }
+  function spinProps(dt, t) {
+    var want = phys.engine > 0.9 && W.lost && phys.flooded > 0.3 ? 0 : phys.n * (W.apart ? 0.5 : 1), top = Math.min(11, 26 / Math.sqrt(PROPS[SHIP.id][1])), air = false;
+    props.forEach(function (o) { o.rotation.z += propW * o.userData.prop * dt; });
+    if (props[0] && W.hit && !W.down) { var p = props[0].getWorldPosition(vT); air = p.y > waveHeight(p.x, p.z, t); if (Math.abs(p.y - waveHeight(p.x, p.z, t)) < PROPS[SHIP.id][1] * 1.4 && Math.abs(propW) > 0.6) for (var i = 0; i < 2; i++) emit('water', p.x + rnd(-3, 3), p.y, p.z + rnd(-3, 3), rnd(-8, 8), rnd(4, 13), rnd(-8, 8), BIG * 0.7); else if (air && Math.random() < dt * 9) emit('water', p.x, p.y - 2, p.z, rnd(-3, 3), 0, rnd(-3, 3), BIG * 0.4); }
+    propW += (want * top * (air ? 1.5 : 1) - propW) * Math.min(1, dt * (want ? 0.8 : 0.16));  // no ar dispara; sem máquina, para aos poucos
+  }
+
+  /* ================= gente em tamanho real (1,75 m) ================= */
+  // onde se anda: [x0, x1, z0, z1, altura acima da borda livre ou nada para o convés principal]
+  var WALK = {
+    titanic: [[8.4, 10.6, -70, 62, 9.75], [-10.6, -8.4, -70, 62, 9.75], [12.7, 13.4, -72, 72, 3.15], [-13.4, -12.7, -72, 72, 3.15], [-7, 7, 100, 123, 3.3], [-6, 6, -112, -92], [-6, 6, 86, 95]],
+    cruzeiro: [[-18, 18, -56, -48, 39.4], [10, 18, -45, 38, 39.4], [-18, -10, -45, 38, 39.4], [-8, 8, -150, -132], [-15, 15, 168, 176]],
+    portaavioes: [[-14, 12, -150, 60, 1.4], [-24, 18, 60, 150, 1.4]], conteiner: [[-8, 8, -193, -183], [-18, 18, 184, 195]],
+    petroleiro: [[16, 29, -170, 150], [-29, -16, -170, 150], [-15, 15, 206, 222]], mineraleiro: [[24.5, 29, -120, 125], [-29, -24.5, -120, 125], [-12, 12, 170, 176]], cargueiro: [[4.4, 5.0, -18, 16], [-5.0, -4.4, -18, 16], [-2, 2, -29, -25]]
+  };
+  var CREW = { titanic: 210, cruzeiro: 230, portaavioes: 110, conteiner: 26, petroleiro: 34, mineraleiro: 30, cargueiro: 14 }, PMAX = isTouch ? 190 : 280, folk = [], folkMesh = (function () {
+    function b(w, h, l, x, y, z) { var g = new THREE.BoxGeometry(w, h, l); g.translate(x, y, z); return g; }
+    var g = THREE.BufferGeometryUtils.mergeGeometries([b(0.17, 0.82, 0.2, -0.12, 0.41, 0.09), b(0.17, 0.82, 0.2, 0.12, 0.41, -0.09), b(0.46, 0.62, 0.27, 0, 1.13, 0), b(0.12, 0.58, 0.14, -0.31, 1.15, -0.08), b(0.12, 0.58, 0.14, 0.31, 1.15, 0.08), new THREE.SphereGeometry(0.15, 8, 6).translate(0, 1.6, 0)]);
+    var m = new THREE.InstancedMesh(g, std({ color: 0xffffff, roughness: 0.8, emissive: 0x4a3424, emissiveIntensity: 0.5 }), PMAX); m.frustumCulled = false; m.count = 0; scene.add(m); return m;
+  })(), cloth = [0x20242c, 0x3a2a22, 0x7a6a58, 0x9a948a, 0x54221c, 0x24384a, 0x4a4238, 0xb8b0a0].map(function (c) { return new THREE.Color(c); }), vest = new THREE.Color(0xff6a14);
+  function person(i, x, y, z, b) { folk[i] = { s: 0, x: x, y: y, z: z, b: b, vx: 0, vz: 0, a: Math.random() * 6.28, sp: rnd(0.8, 1.5), t: Math.random() * 9, h: rnd(0.92, 1.06), p: null }; folkMesh.setColorAt(i, b[5] ? cloth[i % 8] : Math.random() < 0.3 ? vest : cloth[i % 8]); }
+  function board() {
+    folk = []; var L = WALK[SHIP.id], area = L.map(function (b) { return Math.sqrt((b[1] - b[0]) * (b[3] - b[2])); }), sum = area.reduce(function (a, b) { return a + b; }, 0), n = Math.round(CREW[SHIP.id] * (isTouch ? 0.7 : 1)), i = 0;
+    L.forEach(function (b, k) { for (var c = Math.round(n * area[k] / sum); c > 0 && i < PMAX - 40; c--) { var z = rnd(b[2], b[3]); person(i++, rnd(b[0], b[1]), 0, z, b); } }); folkMesh.count = i; if (folkMesh.instanceColor) folkMesh.instanceColor.needsUpdate = true;
+  }
+  function boardRooms(list) { // quem estava lá dentro quando rachou
+    list.forEach(function (q) { var n = SHIP.id === 'titanic' || SHIP.id === 'cruzeiro' ? 1 : 0.25; if (Math.random() > n * 0.75 || folk.length >= PMAX) return; var d = Math.sign(q[2] - W.zb) || 1; person(folk.length, q[0] + rnd(-0.6, 0.6) * q[3], q[1], q[2] + d * rnd(-1, 1.5), [q[0] - q[3], q[0] + q[3], Math.min(q[2] - d * 2.6, q[2] + d * q[4]), Math.max(q[2] - d * 2.6, q[2] + d * q[4]), 0, d]); });
+    folkMesh.count = folk.length; folkMesh.instanceColor.needsUpdate = true;
+  }
+  var upT = new THREE.Vector3();
+  function updateFolk(dt, t) {
+    if (!folk.length) return; var fast = W.hit ? 2.3 : 0.7, half = W.halves, G = half || [shipModel], tilt = G.map(function (g, k) { g.updateWorldMatrix(true, false); var b = W.bodies ? W.bodies[k] : phys; return { m: g.matrixWorld, sx: -Math.sin(b.ph), sz: Math.sin(b.th) }; });
+    for (var i = 0; i < folk.length; i++) {
+      var f = folk[i], hs = f.h; f.t += dt;
+      if (f.s === 0) { // a bordo
+        var T = tilt[half && f.z >= W.zb ? 1 : 0], b = f.b, slope = Math.hypot(T.sx, T.sz), ax = 0, az = 0;
+        if (slope > 0.24) { ax = T.sx * 9.8 - f.vx * 0.55; az = T.sz * 9.8 - f.vz * 0.55; f.vx += ax * dt; f.vz += az * dt; f.sl = Math.min(1, (f.sl || 0) + dt * 2); }  // íngreme demais: escorrega
+        else { f.sl = Math.max(0, (f.sl || 0) - dt); if (f.t > 3.5) { f.t = 0; f.a = W.hit && Math.random() < 0.7 ? (T.sz > 0.02 || !W.hit ? Math.PI : 0) + rnd(-0.5, 0.5) : Math.random() * 6.28; f.go = Math.random() < (W.hit ? 0.93 : 0.55) ? 1 : 0; } var sp = f.sp * fast * (f.go ? 1 : 0); f.vx += (Math.sin(f.a) * sp * (b[1] - b[0] < 3 ? 0.15 : 1) - f.vx) * Math.min(1, dt * 4); f.vz += (Math.cos(f.a) * sp - f.vz) * Math.min(1, dt * 4); }
+        f.x += f.vx * dt; f.z += f.vz * dt; var out = false;
+        if (f.x < b[0] || f.x > b[1]) { if (f.sl > 0.6 && !b[5] && (f.x > 0) === (f.vx > 0) && Math.abs(f.vx) > 1.5) out = true; else { f.x = Math.max(b[0], Math.min(b[1], f.x)); f.vx = 0; f.a = -f.a; } }
+        if (f.z < b[2] || f.z > b[3]) { if (b[5] ? (f.z - W.zb) * b[5] < 1 && f.sl > 0.4 : f.sl > 0.8 && Math.abs(f.vz) > 4) out = true; else { f.z = Math.max(b[2], Math.min(b[3], f.z)); f.vz = 0; f.a = Math.PI - f.a; } }
+        var fy = b[5] ? f.y : b[4] === undefined ? deckY(SHIP, f.z / SHIP.L + 0.5) : SHIP.F + b[4]; vT.set(f.x, fy + 0.05, f.z).applyMatrix4(T.m);
+        var wh = waveHeight(vT.x, vT.z, t); if (vT.y < wh - 0.6) { if (W.under || vT.y < wh - 14) f.s = 3; else { f.s = 2; f.p = vT.clone(); f.v = new THREE.Vector3(rnd(-2, 2), 0, rnd(-2, 2)); f.t = 0; } }
+        else if (out) { f.s = 1; f.p = vT.clone(); f.v = new THREE.Vector3(f.vx, 1, f.vz).transformDirection(T.m).multiplyScalar(Math.min(7, Math.hypot(f.vx, f.vz) + 1)); f.w = rnd(-3, 3); f.r = 0; }
+        qT.setFromRotationMatrix(T.m); eu.set(f.sl > 0.5 ? -1.2 : 0, Math.atan2(f.vx, f.vz), Math.sin(f.t * 9 + i) * 0.09 * (f.go ? 1 : 0)); qH.setFromEuler(eu); qT.multiply(qH);
+        // de pé na vertical do mundo enquanto dá
+        if (f.sl < 0.5) { upT.set(0, 1, 0).applyQuaternion(qT); qH.setFromUnitVectors(upT, UPV); qT.premultiply(qH.slerp(QID, 0.25)); }
+        sT.setScalar(f.s === 3 ? 0 : hs);
+      } else if (f.s === 1) { f.v.y -= 9.8 * dt; f.p.addScaledVector(f.v, dt); f.r += f.w * dt; vT.copy(f.p); qT.setFromEuler(eu.set(f.r, f.w, 0)); wh = waveHeight(vT.x, vT.z, t); if (vT.y < wh) { f.s = 2; f.t = 0; f.v.set(rnd(-1, 1), 0, rnd(-1, 1)); for (var j = 0; j < 3; j++) emit('water', vT.x, wh, vT.z, rnd(-1.5, 1.5), rnd(3, 6), rnd(-1.5, 1.5), 0.6); play('splash', 0.12); } sT.setScalar(hs); }
+      else if (f.s === 2) { // na água, de colete, nadando para o bote mais perto
+        var best = null, bd = 1e9; boats.forEach(function (q) { var d = Math.hypot(q.m.position.x - f.p.x, q.m.position.z - f.p.z); if (d < bd) { bd = d; best = q.m.position; } });
+        if (f.t < dt * 1.5) { folkMesh.setColorAt(i, vest); folkMesh.instanceColor.needsUpdate = true; } if (best && bd > 1) { f.p.x += ((best.x - f.p.x) / bd * 1.6 + f.v.x * 0.3) * dt; f.p.z += ((best.z - f.p.z) / bd * 1.6 + f.v.z * 0.3) * dt; } if (bd < 5) f.s = 3;
+        wh = waveHeight(f.p.x, f.p.z, t); vT.set(f.p.x, wh - 1.15 + Math.sin(f.t * 3 + i) * 0.12, f.p.z); qT.setFromEuler(eu.set(Math.sin(f.t * 2 + i) * 0.25, f.a, 0)); sT.setScalar(W.under || f.s === 3 ? 0 : hs);
+      } else { sT.setScalar(0); }
+      folkMesh.setMatrixAt(i, mxT.compose(vT, qT, sT));
+    }
+    folkMesh.instanceMatrix.needsUpdate = true;
+  }
+  var qH = new THREE.Quaternion(), QID = new THREE.Quaternion(), UPV = new THREE.Vector3(0, 1, 0);
+
+  /* ----- quebra do casco: corta a malha em duas, com borda rasgada ----- */
   function splitModel(zb) {
     var A = SHIP.B * 0.13, F = new THREE.Group(), B = new THREE.Group(), O = [F, B];
     function edge(x, y) { return zb + A * (Math.sin(x * 9 / SHIP.B + 1) * 0.5 + Math.sin(y * 14 / SHIP.B + x * 0.7) * 0.4 + Math.sin(x * 2.1 + y * 1.3) * 0.25); }
+    W.cabPts = []; W.hullPts = [];
     shipModel.traverse(function (o) {
       if (o.isSprite) { var s = o.clone(); s.material = o.material.clone(); if (o.userData.o0 !== undefined) s.userData.o0 = o.userData.o0; O[o.position.z < zb ? 0 : 1].add(s); return; }
       if (o.isLineSegments) {
@@ -2026,45 +2169,51 @@
       if (o.position.lengthSq() > 0.01) { var oc = o.clone(); O[o.position.z < zb ? 0 : 1].add(oc); return; }
       var ge = o.geometry, P = ge.attributes.position.array, N = ge.attributes.normal.array, U = ge.attributes.uv.array, I = ge.index.array, n0 = P.length / 3, ep = [], en = [], eu2 = [], ix = [[], []];
       var f = new Float32Array(n0); for (i = 0; i < n0; i++) f[i] = P[i * 3 + 2] - edge(P[i * 3], P[i * 3 + 1]);
+      var isCab = FM ? o.material === FM.cabin || o.material === FM.suite : false, isHull = o.material.side === THREE.DoubleSide; if (SHIP.L < 100 && o.material === MAT.white) isCab = true;
       function cut(a, b) { var k = f[a] / (f[a] - f[b]), c; for (c = 0; c < 3; c++) { ep.push(P[a * 3 + c] + (P[b * 3 + c] - P[a * 3 + c]) * k); en.push(N[a * 3 + c] + (N[b * 3 + c] - N[a * 3 + c]) * k); } for (c = 0; c < 2; c++) eu2.push(U[a * 2 + c] + (U[b * 2 + c] - U[a * 2 + c]) * k); return n0 + ep.length / 3 - 1; }
       for (i = 0; i < I.length; i += 3) {
         var v = [I[i], I[i + 1], I[i + 2]], s0 = v.map(function (q) { return f[q] < 0 ? 0 : 1; });
         if (s0[0] === s0[1] && s0[1] === s0[2]) { ix[s0[0]].push(v[0], v[1], v[2]); continue; }
         while (!(s0[0] !== s0[1] && s0[0] !== s0[2])) { v.push(v.shift()); s0.push(s0.shift()); }  // v[0] sozinho de um lado
-        var m1 = cut(v[0], v[1]), m2 = cut(v[0], v[2]); ix[s0[0]].push(v[0], m1, m2); ix[s0[1]].push(m1, v[1], v[2], m1, v[2], m2);
+        var m1 = cut(v[0], v[1]), m2 = cut(v[0], v[2]), ei = ep.length - 6; if ((isCab && Math.max(ep[ei + 1], ep[ei + 4]) > SHIP.F) || isHull) (isHull ? W.hullPts : W.cabPts).push([ep[ei], ep[ei + 1], ep[ei + 3], ep[ei + 4]]); ix[s0[0]].push(v[0], m1, m2); ix[s0[1]].push(m1, v[1], v[2], m1, v[2], m2);
       }
       function cat(a, b) { var r = new Float32Array(a.length + b.length); r.set(a); r.set(b, a.length); return r; }
       var ap = new THREE.BufferAttribute(cat(P, ep), 3), an = new THREE.BufferAttribute(cat(N, en), 3), au = new THREE.BufferAttribute(cat(U, eu2), 2);
       ix.forEach(function (q, k) { if (!q.length) return; var g = new THREE.BufferGeometry(); g.setAttribute('position', ap); g.setAttribute('normal', an); g.setAttribute('uv', au); g.setIndex(q); var m = new THREE.Mesh(g, o.material); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.own = true; O[k].add(m); });
     });
-    F.add(sectionCap(zb, -1)); B.add(sectionCap(zb, 1));
+    function widest(L, y, pick) { var w = pick === Math.min ? 1e9 : 0; L.forEach(function (q) { if (y >= Math.min(q[1], q[3]) && y <= Math.max(q[1], q[3])) { var k = Math.abs(q[3] - q[1]) < 1e-3 ? 0 : (y - q[1]) / (q[3] - q[1]); w = pick(w, Math.abs(q[0] + (q[2] - q[0]) * k)); } }); return w; }
+    function cab(y) { return Math.max(0, widest(W.cabPts, y, Math.max) - 0.35); } function hullW(y) { return widest(W.hullPts, y, Math.min); }
+    O.forEach(function (g, k) { var it = interior(zb, k ? 1 : -1, edge, cab, hullW); g.add(it); g.userData.rooms = it.userData.rooms; });
     W.holes.forEach(function (h) { O[h.z < zb ? 0 : 1].add(h.m); });
     return O;
   }
   function startCrack(zb) {
     W.zb = Math.max(-SHIP.L * 0.3, Math.min(SHIP.L * 0.3, zb)); W.crackT = 0.001;
-    W.halves = splitModel(W.zb); W.piv = W.halves.map(function (g) { var p = new THREE.Group(); p.position.set(0, -SHIP.T * 0.7, W.zb); g.position.set(0, SHIP.T * 0.7, -W.zb); p.add(g); shipTilt.add(p); return p; });
-    shipTilt.remove(shipModel); play('estalo', 1); play('range', 0.9); showBanner('O casco está cedendo!', SHIP.name + ' começou a trincar.');
+    W.halves = splitModel(W.zb); W.bodies = phys.split(W.zb);
+    W.piv = W.halves.map(function (g, i) { g.position.set(0, 0, -W.bodies[i].zg); var o = new THREE.Group(); o.add(g); shipYaw.add(o); return o; }); poseHalves();
+    // duas luzes de bordo passam a iluminar o rasgo por dentro
+    [0, 1].forEach(function (k) { W.halves[k].add(deckLights[k]); deckLights[k].color.set(0xffa860); deckLights[k].position.set(0, SHIP.F * 0.4, W.zb + (k ? -1 : 1) * SHIP.B * 0.35); });
+    shipTilt.remove(shipModel); findProps(); boardRooms(W.halves[0].userData.rooms.concat(W.halves[1].userData.rooms)); play('estalo', 1); play('range', 0.9); showBanner('O casco está cedendo!', SHIP.name + ' começou a trincar.');
   }
+  function poseHalves() { W.bodies.forEach(function (b, k) { W.piv[k].position.set(0, b.y, b.zg + b.dz); W.piv[k].rotation.set(b.th, 0, b.ph); }); }
   function sparksAt(z, n) { for (var i = 0; i < n; i++) { var a = Math.random(), p = shipToWorld(vT.set((Math.random() - 0.5) * SHIP.B, SHIP.F * rnd(-0.2, 1.05), z + 0.01)); emit('spark', p.x, p.y, p.z, rnd(-12, 12) * BIG, rnd(2, 16) * BIG, rnd(-12, 12) * BIG, BIG * 0.8); if (a < 0.15) emit('smoke', p.x, p.y, p.z, 0, 4, 0, BIG); } }
   function breakApart() {
-    W.bodies = phys.split(W.zb, W.hinge); W.crackT = 0;
-    W.piv.forEach(function (p, i) { shipTilt.remove(p); var o = new THREE.Group(); W.halves[i].position.set(0, 0, -W.bodies[i].zg); o.add(W.halves[i]); shipYaw.add(o); W.piv[i] = o; });
-    play('rasgo', 1.2); play('boom', 0.8, 0.7); play('estalo', 1); W.dark = 2.5; phys.shake = 1.6; sparksAt(W.zb, 60);
+    W.crackT = 0; W.apart = true;
+    play('rasgo', 1.2); play('boom', 0.8, 0.7); play('estalo', 1); W.dark = 2.5; phys.shake = 0.9; sparksAt(W.zb, 60);
     var p = shipToWorld(new THREE.Vector3(0, SHIP.F, W.zb)); debris(p.x, p.y, p.z, 22, 1.2 * Math.sqrt(BIG)); showBanner('Partiu ao meio!', 'A proa se solta e a popa fica sozinha.');
   }
 
   function wreckReset() {
-    if (W.piv) W.piv.forEach(function (p) { p.removeFromParent(); });
-    if (W.halves) W.halves.forEach(function (g) { g.traverse(function (o) { if (o.userData.own) o.geometry.dispose(); }); });
+    if (W.piv) W.piv.forEach(function (p) { p.removeFromParent(); }); xw.swirl = 0; propW = 0; [0, 1].forEach(function (k) { if (deckLights[k].parent !== shipTilt) { shipTilt.add(deckLights[k]); var L = SHIP.lights[k]; deckLights[k].color.set(L[0]); deckLights[k].position.set(L[2], L[3], L[4]); } });
+    if (W.halves) W.halves.forEach(function (g) { g.traverse(function (o) { if (o.userData.own || o.isLineSegments) o.geometry.dispose(); }); });
     W.holes.forEach(dropHole); W.holes = [];
     if (W.saved) W.saved.forEach(function (s) { if (s[0].attributes.position.array.length === s[1].length) { s[0].attributes.position.array.set(s[1]); s[0].attributes.position.needsUpdate = true; } });
     W.things.forEach(function (o) { if (o.m) scene.remove(o.m); }); boatsReset();
-    W.halves = W.bodies = W.piv = W.saved = null; W.hit = W.down = W.ended = W.dive = W.bottom = W.lost = W.knock = false; W.fires = []; W.things = []; W.hinge = W.crackT = W.diveT = W.dark = W.cry = W.blast = 0; W.pw = 1;
+    W.halves = W.bodies = W.piv = W.saved = null; W.hit = W.apart = W.down = W.ended = W.dive = W.bottom = W.lost = W.knock = false; W.fires = []; W.things = []; W.hinge = W.crackT = W.diveT = W.dark = W.cry = W.blast = 0; W.pw = 1;
     pt.p.forEach(function (p) { p.life = 0; }); deb.forEach(function (o, i) { o.life = 0; debMesh.setMatrixAt(i, mxT.makeScale(0, 0, 0)); }); debMesh.instanceMatrix.needsUpdate = true;
     xw.rg.w = 0; xw.pit.z = 0; xw.ring.y = 0; xw.ring.w = 0; BIG = Math.min(3.4, Math.pow(SHIP.L / 67, 0.62)); SEABED = Math.max(150, SHIP.L * 0.62);
     if (shipModel && !shipModel.parent) shipTilt.add(shipModel);
-    setUnder(false); setPower(1); if (seabed) seabed.position.y = -SEABED;
+    findProps(); board(); setUnder(false); setPower(1); if (seabed) seabed.position.y = -SEABED;
   }
 
   /* ----- botes salva-vidas ----- */
@@ -2108,9 +2257,11 @@
 ['redemoinho','Redemoinho',svg('<g fill="none" stroke="#0b8fb5" stroke-width="3.500" stroke-linecap="round"><path d="M3 9q17-9 34 0"/><path d="M36 13Q20 21 7 14"/><path d="M10 20q10 6 21-1"/><path d="M27 25q-6 4-13 0"/><path d="M17 31q3 3 4 6"/></g>')],
 ['kraken','Kraken',svg('<path d="M8 38Q2 20 12 8q7-6 11 0-7-2-9 6-2 10 5 24z" fill="#a8324f"/><path d="M24 38q-2-14 5-21 6-4 9 1-6-1-7 5-1 8 2 15z" fill="#a8324f"/><g fill="#f4b9c4"><circle cx="10" cy="18" r="1.700"/><circle cx="10" cy="25" r="1.700"/><circle cx="12" cy="32" r="1.700"/><circle cx="28" cy="27" r="1.500"/><circle cx="28" cy="33" r="1.500"/></g>')],
 ['consertar','Consertar',svg('<path d="M5 33L22 16l3 3L9 36q-4 1-4-3z" fill="#8a5a2c"/><path d="M20 10a9 9 0 0 1 12-6l-5 6 3 4 7-3a9 9 0 0 1-13 8z" fill="#0f2a3a"/>')]];
-  var HINTS = { dinamite: 'Toque no navio para grudar a dinamite', onda: 'Toque no lado de onde a onda gigante vem', puxar: 'Toque no mar: a água afunda e volta com força', implosao: 'Toque no navio: a água implode debaixo dele', torpedo: 'Toque no ponto do casco que ele vai acertar', iceberg: 'Toque no lado que o gelo vai rasgar', canhao: 'Toque onde quer acertar', mina: 'Toque no mar: ela boia até o casco', raio: 'Toque no navio para o raio cair', meteoro: 'Toque no ponto do impacto', redemoinho: 'Toque no mar: o navio gira e é puxado', kraken: 'Toque no navio que ele vai agarrar', consertar: 'Toque no casco para tapar rombos e bombear a água' };
+  var HINTS = { dinamite: 'Toque no navio para grudar a dinamite', onda: 'Toque no lado de onde a onda gigante vem', puxar: 'Toque no mar: a água afunda e volta com força', implosao: 'Toque no navio: a água implode debaixo dele', torpedo: 'Toque no ponto do casco que ele vai acertar', iceberg: 'Toque no lado que o gelo vai rasgar', canhao: 'Toque onde quer acertar', mina: 'Toque no mar: ela boia até o casco', raio: 'Toque no navio para o raio cair', meteoro: 'Toque no navio ou no mar. Toque de novo na ferramenta para mudar o tamanho', redemoinho: 'Toque no mar: o navio gira e é puxado', kraken: 'Toque no navio que ele vai agarrar', consertar: 'Toque no casco para tapar rombos e bombear a água' };
+  // onda (m) e estrago crescem com o meteoro; tocar de novo na ferramenta troca o tamanho
+  var METEOR = [{ n: 'Meteoro P', s: 0.55, wave: 9, hurt: 0.8 }, { n: 'Meteoro M', s: 1.2, wave: 24, hurt: 1.9 }, { n: 'Meteoro G', s: 2.7, wave: 52, hurt: 3 }], metSize = 1;
   var tool = 'dinamite', dockOpen = true, dock = document.getElementById('dock'), tip = document.getElementById('toolTip'), tipT = null;
-  TOOLS.forEach(function (k) { var b = document.createElement('button'); b.className = 'tl'; b.setAttribute('aria-pressed', k[0] === tool); b.innerHTML = '<i>' + k[2] + '</i>' + k[1]; b.dataset.t = k[0]; b.addEventListener('click', function () { tool = k[0]; [].forEach.call(dock.children, function (q) { q.setAttribute('aria-pressed', q === b); }); showTip(HINTS[tool]); }); dock.appendChild(b); });
+  TOOLS.forEach(function (k) { var b = document.createElement('button'); b.className = 'tl'; b.setAttribute('aria-pressed', k[0] === tool); b.innerHTML = '<i>' + k[2] + '</i><span>' + k[1] + '</span>'; b.dataset.t = k[0]; b.addEventListener('click', function () { if (tool === 'meteoro' && k[0] === tool) { metSize = (metSize + 1) % 3; } tool = k[0]; if (tool === 'meteoro') b.lastElementChild.textContent = METEOR[metSize].n; [].forEach.call(dock.children, function (q) { q.setAttribute('aria-pressed', q === b); }); showTip(HINTS[tool]); }); dock.appendChild(b); });
   function showTip(s) { tip.textContent = s; tip.classList.add('show'); clearTimeout(tipT); tipT = setTimeout(function () { tip.classList.remove('show'); }, 3200); }
   function setDock(o) { dockOpen = o; document.body.classList.toggle('sinkMode', o); var b = document.getElementById('btnSink'); b.setAttribute('aria-expanded', o); b.lastElementChild.textContent = o ? 'Fechar' : 'Afundar'; }
   document.getElementById('btnSink').addEventListener('click', function () { setDock(!dockOpen); if (dockOpen) showTip(HINTS[tool]); }); setDock(true);
@@ -2150,7 +2301,7 @@
       g = new THREE.Group(); ball(g, MAT.dark, 2, 0, 0, 0); for (var i = 0; i < 9; i++) { var a = i * 2.4, y = 1 - i / 4, q = Math.sqrt(1 - y * y); rod(g, MAT.dark, 0.2, Math.cos(a) * q * 1.8, y * 1.8, Math.sin(a) * q * 1.8, Math.cos(a) * q * 2.8, y * 2.8, Math.sin(a) * q * 2.8); } var gl = makeGlow(0xff3020, 9, 0.9); gl.position.y = 2.6; g.add(gl); g.scale.setScalar(Math.max(0.9, BIG * 0.7));
       if (onShip || Math.abs(l.x) < SHIP.B / 2 && Math.abs(l.z) < SHIP.L / 2) w = shipToWorld(new THREE.Vector3((Math.sign(l.x) || 1) * SHIP.B * 1.3, 0, l.z)); g.position.copy(w); add({ k: k, m: g, r: R * 1.15, gl: gl }); play('splash', 0.6);
     } else if (k === 'raio') { if (!onShip) l.set(0, SHIP.look * 1.5, l.z); var tp = shipToWorld(l); strikeAt(tp); lightning.flash = 1; play('raio', 1); explode(tp, R * 0.55, 0.35, { small: true }); W.dark = 2.2;
-    } else if (k === 'meteoro' && count(k) < 3) { g = new THREE.Group(); m = new THREE.Mesh(new THREE.IcosahedronGeometry(3, 1), std({ color: 0x201612, emissive: 0xff5a18, emissiveIntensity: 1.5, roughness: 1 })); g.add(m); g.add(makeGlow(0xff8a3a, 60, 1)); g.scale.setScalar(Math.max(0.8, BIG * 0.7)); add({ k: k, m: g, l: l, r: R * 1.9 }); play('meteoro', 0.95);
+    } else if (k === 'meteoro' && count(k) < 3) { g = new THREE.Group(); m = new THREE.Mesh(new THREE.IcosahedronGeometry(3, 1), std({ color: 0x201612, emissive: 0xff5a18, emissiveIntensity: 1.5, roughness: 1 })); g.add(m); g.add(makeGlow(0xff8a3a, 60, 1)); var MT = METEOR[metSize]; g.scale.setScalar(2.1 * MT.s); add({ k: k, m: g, l: l, at: onShip ? null : w.clone(), mt: MT, r: 15 * MT.s }); play('meteoro', 0.95);
     } else if (k === 'redemoinho' && !xw.pit.z) { xw.pit.set(shipYaw.position.x * 0.7 + w.x * 0.3, shipYaw.position.z * 0.7 + w.z * 0.3, 0, 60 + SHIP.L * 0.55); add({ k: k }); play('onda', 0.9, 0.6); showBanner('Redemoinho!', 'O mar abriu debaixo do navio.');
     } else if (k === 'kraken' && !count(k)) { add({ k: k, m: kraken(), z: Math.max(-0.3, Math.min(0.3, l.z / SHIP.L)) * SHIP.L, g: 1.2 }); play('kraken', 1); phys.shake = 0.8; showBanner('Kraken!', 'Tentáculos sobem pelos dois lados.');
     } else if (k === 'consertar') repair(l);
@@ -2186,7 +2337,7 @@
     });
     o.m.position.copy(shipYaw.position); o.m.position.y = phys.y; o.m.rotation.y = state.heading;
   }
-  function ringWave(x, z, amp, spd) { xw.ringC.set(x, z); xw.ring.set(4, amp, 12 + amp * 1.6, spd); }
+  function ringWave(x, z, amp, spd) { xw.ringC.set(x, z); xw.ring.set(4, amp, 12 + amp * 1.6, spd); xw.ringK = 0.55; }
 
   function stepThing(o, dt, t) {
     o.t += dt; var p = o.m && o.m.position, tw, i, d;
@@ -2200,7 +2351,27 @@
       var c = shipYaw.position, l = worldToShip(p), gap = Math.max(Math.abs(l.x) - halfBeam(SHIP, Math.max(0, Math.min(1, l.z / SHIP.L + 0.5)), 0.5), Math.abs(l.z) - SHIP.L * 0.49), dir = new THREE.Vector3(-Math.sign(l.x), 0, l.z > SHIP.L * 0.4 ? -1 : l.z < -SHIP.L * 0.4 ? 1 : 0).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), state.heading); // a corrente leva a mina para o casco
       p.addScaledVector(dir, 7 * dt); p.x -= Math.sin(state.heading) * phys.u * dt * 0.95; p.z -= Math.cos(state.heading) * phys.u * dt * 0.95; p.y = waveHeight(p.x, p.z, t); o.m.rotation.z = Math.sin(t * 1.4) * 0.3; o.gl.material.opacity = Math.sin(t * 9) > 0 ? 0.9 : 0.1;
       if (gap < 3 * BIG) { l.y = -SHIP.T * 0.5; explode(shipToWorld(aimHull(l, true)), o.r, 1.3, { weak: 0.7 }); return true; } if (o.t > 60) return true;
-    } else if (o.k === 'meteoro') { tw = shipToWorld(o.l); q = Math.min(1, o.t / 1.5); q = q * q * 0.4 + q * 0.6; p.set(tw.x + (1 - q) * 330 * WS, tw.y + (1 - q) * 560 * WS, tw.z - (1 - q) * 200 * WS); o.m.rotation.x += dt * 5; for (i = 0; i < 5; i++) emit(i < 3 ? 'fire' : 'smoke', p.x + rnd(-4, 4), p.y + rnd(-4, 4), p.z + rnd(-4, 4), 20, 30, -12, BIG * 1.7); if (o.t >= 1.5) { lightning.flash = 1; explode(tw, o.r, 2.1, { weak: 1.2 }); return true; } }
+    } else if (o.k === 'meteoro') {
+      var MT = o.mt;
+      if (!o.hit) {
+        tw = o.at ? o.at : shipToWorld(o.l); q = Math.min(1, o.t / 1.7); q = q * q * 0.4 + q * 0.6; p.set(tw.x + (1 - q) * 420 * WS, tw.y + (1 - q) * 560 * WS, tw.z - (1 - q) * 260 * WS); o.m.rotation.x += dt * 5;
+        for (i = 0; i < 5; i++) emit(i < 3 ? 'fire' : 'smoke', p.x + rnd(-3, 3) * MT.s, p.y + rnd(-3, 3) * MT.s, p.z + rnd(-3, 3) * MT.s, 20, 30, -12, 2.6 * MT.s);
+        if (o.t >= 1.7) {
+          o.hit = 1; o.m.visible = false; lightning.flash = Math.min(1, 0.5 + MT.s * 0.3); explode(tw.clone().setY(o.at ? waveHeight(tw.x, tw.z, t) + 1 : tw.y), o.r, MT.hurt, { weak: MT.hurt * 0.55 });
+          // cratera na água; quando ela fecha, a onda sai em anel
+          o.D = MT.wave * (o.at ? 1 : 0.7); if (!xw.pit.z) { o.pit = 1; xw.pit.set(tw.x, tw.z, 0, o.D * 1.5 + 6); } ringWave(tw.x, tw.z, o.D, 22 + o.D * 0.45); xw.ring.x = o.D * 0.9; xw.ringK = 0.13; o.c = [tw.x, tw.z]; play('splashao', 1.1, 1.15 - MT.s * 0.18); play('boomsub', 1, 1.1 - MT.s * 0.2); play('onda', 0.6 + MT.s * 0.2, 1.1 - MT.s * 0.15); phys.shake = Math.min(1.6, 0.6 + MT.s * 0.5);
+          // coroa d'água em leque, mais forte para o lado em que ele vinha
+          for (i = 0; i < 150 * (isTouch ? 0.6 : 1); i++) { var a = Math.random() * 6.28, fw = 1 + 0.9 * Math.max(0, Math.cos(a - 2.6)), vv = Math.sqrt(o.D) * rnd(1.6, 3.6) * fw; emit('water', tw.x + Math.cos(a) * o.D * 0.6, Math.max(1, tw.y * (o.at ? 0 : 1)), tw.z + Math.sin(a) * o.D * 0.6, Math.cos(a) * vv, Math.sqrt(o.D) * rnd(2.4, 6.8), Math.sin(a) * vv, 0.9 + o.D * 0.075, 1 + o.D * 0.02); }
+        }
+      } else {
+        var e2 = o.t - 1.7; if (o.pit) { xw.pit.z = -o.D * 0.95 * Math.min(1, e2 / 0.35) * Math.exp(-Math.max(0, e2 - 0.5) * 1.5); if (e2 > 5) { xw.pit.z = 0; o.pit = 0; } }
+        if (e2 > 1.5 && !o.jet) { o.jet = 1; for (i = 0; i < 40; i++) emit('water', o.c[0] + rnd(-3, 3), 0, o.c[1] + rnd(-3, 3), rnd(-3, 3), Math.sqrt(o.D) * rnd(4, 9.5), rnd(-3, 3), 0.8 + o.D * 0.07, 1.4); play('splashao', 0.8); }
+        // o anel alcança o navio
+        var ds = Math.hypot(shipYaw.position.x - o.c[0], shipYaw.position.z - o.c[1]);
+        if (!o.wv && xw.ring.x > ds - SHIP.B && xw.ring.y > 7 && ds > SHIP.B * 0.6) { o.wv = 1; l = worldToShip(new THREE.Vector3(o.c[0], 0, o.c[1])); var sd = Math.sign(l.x) || 1; play('splashao', 1); play('range', 1); phys.shake = 1.2; phys.w += sd * 0.007 * xw.ring.y * Math.min(1, 40 / SHIP.B); for (i = 0; i < Math.round(xw.ring.y / 9); i++) hurt(aimHull(new THREE.Vector3(sd, SHIP.F * 0.3, rnd(-0.38, 0.38) * SHIP.L)), SHIP.B * 0.16, 0.5, { weak: 0.3 }); for (i = 0; i < 70; i++) { tw = shipToWorld(new THREE.Vector3(sd * SHIP.B * 0.5, SHIP.F, rnd(-0.48, 0.48) * SHIP.L)); emit('water', tw.x, tw.y, tw.z, rnd(-8, 8), rnd(8, 24), rnd(-8, 8), BIG * 1.5); } }
+        if (e2 > 16) { if (o.pit) xw.pit.z = 0; return true; }
+      }
+    }
     else if (o.k === 'onda') {
       xw.rg.z += (24 + xw.rg.w * 0.35) * dt; var pos = shipYaw.position.x * o.d.x + shipYaw.position.z * o.d.y;
       if (!o.hit && xw.rg.z > pos - SHIP.B) { o.hit = 1; var side = -Math.sign(o.d.x * Math.cos(state.heading) - o.d.y * Math.sin(state.heading)); play('splashao', 1); play('range', 1); play('estalo', 0.8); phys.shake = 1.5; phys.w += -side * 0.20 * Math.min(1, 40 / SHIP.B); for (i = 0; i < 4; i++) { l = aimHull(new THREE.Vector3(side, SHIP.F * 0.4, rnd(-0.36, 0.36) * SHIP.L)); hurt(l, SHIP.B * 0.18, 0.5, { weak: 0.3 }); } for (i = 0; i < 90; i++) { tw = shipToWorld(new THREE.Vector3(side * SHIP.B * 0.5, SHIP.F, rnd(-0.48, 0.48) * SHIP.L)); emit('water', tw.x, tw.y + 2, tw.z, o.d.x * rnd(6, 26), rnd(6, 26), o.d.y * rnd(6, 26), BIG * 1.5); } W.dark = 1; }
@@ -2225,9 +2396,9 @@
         if (Math.random() < dt * 30) { tw = shipToWorld(new THREE.Vector3(o.s * SHIP.B * 0.5, SHIP.F, zc)); emit('ice', tw.x, tw.y, tw.z, rnd(-6, 6), rnd(0, 8), rnd(-6, 6), BIG); }
       } if (o.z > SHIP.L * 0.5 + o.sz * 9) return true;
     } else if (o.k === 'kraken') {
-      poseKraken(o, t); q = o.t > 2 && o.t < 10.5 ? 1 : 0; phys.pull = { z: o.z, f: q * (0.42 + 0.16 * Math.sin(t * 3)) }; if (q && !W.bodies) phys.w += Math.sin(t * 1.6) * 0.12 * dt;
+      poseKraken(o, t); q = o.t > 2 && o.t < 10.5 ? 1 : 0; phys.pull = { z: o.z, f: q * (0.42 + 0.16 * Math.sin(t * 3)) }; if (q && !W.apart) phys.w += Math.sin(t * 1.6) * 0.12 * dt;
       o.g -= dt; if (q && o.g < 0) { o.g = 1.15; l = aimHull(new THREE.Vector3(rnd(-1, 1), SHIP.F * 0.2, o.z + rnd(-0.16, 0.16) * SHIP.L), Math.random() < 0.7); hurt(l, SHIP.B * 0.2, 0.6, { weak: 0.5 }); play('estalo', 0.9); play('range', 0.9); phys.shake = 0.6; tw = shipToWorld(l); debris(tw.x, Math.max(3, tw.y), tw.z, 5, 1); for (i = 0; i < 12; i++) emit('water', tw.x, 1, tw.z, rnd(-6, 6), rnd(5, 17), rnd(-6, 6), BIG); }
-      if (o.t > 11.5 || W.bodies && o.t > 3 && (o.t = Math.max(o.t, 10))) { if (o.t > 11.4) { phys.pull = null; return true; } }
+      if (o.t > 11.5 || W.apart && o.t > 3 && (o.t = Math.max(o.t, 10))) { if (o.t > 11.4) { phys.pull = null; return true; } }
     }
     return false;
   }
@@ -2241,12 +2412,13 @@
   /* ================= quadro a quadro do naufrágio ================= */
   function wreckStep(dt, t) {
     var i, tw, m = isTouch ? 0.6 : 1;
-    W.things = W.things.filter(function (o) { var end = stepThing(o, dt, t); if (end && o.m) scene.remove(o.m); return !end; });
+    W.things = W.things.filter(function (o) { var end = stepThing(o, dt, t); if (end && o.m) { scene.remove(o.m); if (o.k === 'kraken') o.m.children.forEach(function (c) { c.geometry.dispose(); }); } return !end; });
     // anel de onda se espalha
-    if (xw.ring.y > 0) { xw.ring.x += xw.ring.w * dt; xw.ring.y *= Math.exp(-dt * 0.55); if (xw.ring.y < 0.15) xw.ring.y = 0; }
+    if (xw.ring.y > 0) { xw.ring.x += xw.ring.w * dt; xw.ring.y *= Math.exp(-dt * (xw.ringK || 0.55)); if (xw.ring.y < 0.15) xw.ring.y = 0; }
     if (W.blast > 0) { W.blast = Math.max(0, W.blast - dt * 2.4); blast.intensity = W.blast * W.blast * W.blastR * W.blastR * 420; } else blast.intensity = 0;
     updateParticles(dt, t); updateDebris(dt, t);
     W.holes.forEach(function (h) { if (h.hot > 0) { h.hot -= dt * 0.35; var k = Math.max(0, h.hot); h.m.material.color.setRGB(1 + 8 * k * k, 1 + 2.2 * k * k, 1); } });
+    spinProps(dt, t); updateFolk(dt, t);
     if (!W.hit) return;
 
     var low = W.bodies ? Math.min(W.bodies[0].y, W.bodies[1].y) : phys.y;
@@ -2259,20 +2431,20 @@
     W.holes.forEach(function (h) { if (!W.under && Math.random() < dt * 5 * m) { tw = h.m.getWorldPosition(vT); var wh = waveHeight(tw.x, tw.z, t); if (tw.y < wh + 1 && tw.y > wh - 14) emit('mist', tw.x, wh + 0.5, tw.z, rnd(-3, 3), rnd(1, 4), rnd(-3, 3), BIG * 0.45, 0.6); } });
 
     /* aço rangendo, estalando e cedendo */
-    var tilt = W.bodies ? 0.5 : Math.min(1, Math.abs(phys.th) * 2.5 + Math.abs(phys.ph) * 0.8), load = Math.min(1.6, phys.stress + phys.flooded * 0.7 + tilt * 0.5);
+    var tilt = W.apart ? 0.5 : Math.min(1, Math.abs(phys.th) * 2.5 + Math.abs(phys.ph) * 0.8), load = Math.min(1.6, phys.stress + phys.flooded * 0.7 + tilt * 0.5);
     if (phys.flooded > 0.01 && !W.bottom) { if (Math.random() < dt * load * 0.75) play('range', 0.35 + load * 0.45); if (Math.random() < dt * load * load * 0.5) { play('estalo', 0.25 + load * 0.35); phys.shake = Math.max(phys.shake, 0.12 * load); } }
-    if (!W.halves && phys.stress > 1) { startCrack(phys.bz); }
+    if (!W.halves && phys.stress > 1 && phys.y > -SHIP.F * 2) { startCrack(phys.bz); }
     if (W.crackT) {
-      W.crackT += dt; W.hinge = Math.min(0.24, W.hinge + dt * (0.008 + W.crackT * 0.0065)); W.piv[0].rotation.x = -W.hinge * 0.5; W.piv[1].rotation.x = W.hinge * 0.5;
+      W.crackT += dt;
       if (Math.random() < dt * (2 + W.crackT)) { sparksAt(W.zb, 5); play('estalo', 0.7 + Math.random() * 0.4); phys.shake = Math.max(phys.shake, 0.3); } if (Math.random() < dt) play('range', 1);
       if (Math.random() < dt * 3) W.dark = Math.max(W.dark, 0.3);
-      if (W.hinge >= 0.24) breakApart();
+      if (phys.parted()) breakApart();
     }
-    if (W.piv && W.bodies) W.bodies.forEach(function (b, k) { W.piv[k].position.set(0, b.y, b.zg + b.dz); W.piv[k].rotation.set(b.th, 0, b.ph); });
+    if (W.bodies) poseHalves();
 
     /* luzes: piscam e morrem quando a casa de máquinas alaga */
     if (phys.engine > 0.9 && !W.lost) { W.lost = true; W.dark = 4; play('luz', 0.8); if (!W.halves) showBanner('Máquinas alagadas', 'O navio está à deriva.'); }
-    W.dark = Math.max(0, W.dark - dt); var dead = W.lost && (phys.flooded > 0.72 || W.bodies && W.bodies[1].f > 0.6) && W.dark <= 0;
+    W.dark = Math.max(0, W.dark - dt); var dead = W.lost && (phys.flooded > 0.72 || W.apart && W.bodies[1].f > 0.6) && W.dark <= 0;
     var pw = dead ? 0 : W.dark > 0 ? (Math.sin(t * 47) + Math.sin(t * 31.7) > 0.2 ? 0.95 : 0.08) : W.lost ? 0.45 + 0.05 * Math.sin(t * 9) : 1;
     if (Math.abs(pw - W.pw) > 0.02) { if (Math.abs(pw - W.pw) > 0.4) play('luz', 0.4); W.pw = pw; } setPower(W.pw);
 
@@ -2281,7 +2453,7 @@
     boats.forEach(function (b) { var p = b.m.position; p.x += b.vx * dt; p.z += b.vz * dt; var h = waveHeight(p.x, p.z, t); p.y = h + 0.5; b.m.rotation.x = (waveHeight(p.x, p.z + 3, t) - h) / -3; b.m.rotation.z = (waveHeight(p.x + 3, p.z, t) - h) / 3; });
 
     /* desceu: a câmera vai junto */
-    var h0 = waveHeight(shipYaw.position.x, shipYaw.position.z, t), top = SHIP.F + SHIP.B * 0.35 - h0, gone = W.bodies ? W.bodies.every(function (b) { return b.y - h0 + Math.abs(Math.sin(b.th)) * b.len * 0.5 < -4; }) : phys.y + Math.abs(Math.sin(phys.th)) * SHIP.L * 0.5 < -top;
+    var h0 = waveHeight(shipYaw.position.x, shipYaw.position.z, t), top = SHIP.F + SHIP.B * 0.35 - h0, gone = W.bodies ? W.bodies.every(function (b) { return b.y - h0 + Math.abs(Math.sin(b.th)) * b.len * 0.5 + SHIP.F * Math.cos(b.th) + SHIP.B * 0.2 < 0; }) : phys.y + Math.abs(Math.sin(phys.th)) * SHIP.L * 0.5 < -top;
     W.goneT = gone && phys.flooded > 0.5 ? (W.goneT || 0) + dt : 0;
     if (W.goneT > 1.2 && !W.down) { W.down = true; var s = Math.round(t - W.start); W.sinkS = s; showBanner(SHIP.name + ' foi a pique', 'Afundou em ' + (s > 59 ? Math.floor(s / 60) + ' min e ' : '') + s % 60 + ' s.'); play('splashao', 0.8, 0.7); for (i = 0; i < 60; i++) { tw = shipYaw.position; emit('water', tw.x + rnd(-1, 1) * SHIP.B, 0, tw.z + rnd(-0.3, 0.3) * SHIP.L, rnd(-5, 5), rnd(6, 20), rnd(-5, 5), BIG * 1.4); } }
     if (W.down) W.diveT += dt; if (W.diveT > 3.2) W.dive = true;
@@ -2349,7 +2521,7 @@
       wreckStep(dt, t);
       shipYaw.rotation.y = state.heading;
       var px = shipYaw.position.x, pz = shipYaw.position.z, calm = reducedMotion ? 0.45 : 1;
-      shipTilt.position.y = phys.y; shipTilt.rotation.x = phys.th * (W.hit ? 1 : calm); shipTilt.rotation.z = phys.ph * (W.hit ? 1 : calm);
+      shipTilt.position.y = phys.y; shipTilt.rotation.x = phys.th * (W.hit ? 1 : calm); shipTilt.position.y = phys.y + phys.zg * Math.sin(shipTilt.rotation.x); shipTilt.position.z = phys.zg * (1 - Math.cos(shipTilt.rotation.x)); shipTilt.rotation.z = phys.ph * (W.hit ? 1 : calm);
       if (shipModel.userData.radar) shipModel.userData.radar.rotation.y = t * 1.6;
 
       /* mar em volta do navio e borrifo na proa */
@@ -2423,7 +2595,7 @@
       ocean.position.x = px; ocean.position.z = pz;
       skyUniforms.uTime.value = t;
       oceanUniforms.uAmp.value = stormAmp; oceanUniforms.uCrest.value = 0.455 * sea.hs * stormAmp; oceanUniforms.uWild.value = sea.wild; oceanUniforms.uRgW.value = xw.rgW; oceanUniforms.uSwirl.value = xw.swirl;
-      var lean = Math.abs(phys.th) + Math.abs(phys.ph); oceanUniforms.uWreck.value.set(W.halves || W.down || lean > 0.45 || phys.y - waveHeight(px, pz, t) < -SHIP.F * 0.8 ? 0 : 1, W.hit ? Math.min(1, Math.max(0, phys.flooded * 1.6 - 0.15)) * (W.dive ? 0.3 : 1) : 0);
+      var lean = Math.abs(phys.th) + Math.abs(phys.ph); oceanUniforms.uWreck.value.set(W.apart || W.halves && phys.hinge > 0.1 || W.down || lean > 0.45 || phys.y - waveHeight(px, pz, t) < -SHIP.F * 0.8 ? 0 : 1, W.hit ? Math.min(1, Math.max(0, phys.flooded * 1.6 - 0.15)) * (W.dive ? 0.3 : 1) : 0);
       oceanUniforms.uCamPos.value.copy(camera.position);
       oceanUniforms.uShipPos.value.set(px, shipTilt.position.y, pz);
       sky.position.copy(camera.position);
@@ -2493,7 +2665,7 @@
     }
   }
   step();
-  if (lockQuality) window.__navio = { state: state, lightning: lightning, renderer: renderer, phys: phys, rocks: rocks, shipYaw: shipYaw, choose: chooseShip, FLEET: FLEET, SEAS: SEAS, setSea: setSea, waveHeight: waveHeight, W: W, ff: function (s) { FF = true; for (var i = 0; i < s * 30; i++) step(); FF = false; }, use: use, setTool: function (k) { tool = k; }, shipToWorld: shipToWorld, SND: SND, audio: audio };
+  if (lockQuality) window.__navio = { state: state, lightning: lightning, renderer: renderer, phys: phys, rocks: rocks, shipYaw: shipYaw, choose: chooseShip, FLEET: FLEET, SEAS: SEAS, setSea: setSea, waveHeight: waveHeight, folk: function () { return folk; }, props: function () { return props; }, W: W, ff: function (s) { FF = true; for (var i = 0; i < s * 30; i++) step(); FF = false; }, use: use, setTool: function (k) { tool = k; }, shipToWorld: shipToWorld, SND: SND, audio: audio };
 })();
 </script>
 </body>

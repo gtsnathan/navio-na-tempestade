@@ -18,6 +18,10 @@ O botão Afundar abre as ferramentas: dinamite, onda gigante, puxar, implosão, 
 
 O casco tem 13 compartimentos. A água entra pelos rombos conforme a pressão, passa de um para outro e muda o trim e a banda. Quando a viga do casco não aguenta o esforço, o navio trinca, parte ao meio e as duas partes afundam separadas até o fundo.
 
+Ao rachar, o casco mostra o interior (cabines, caldeiras e carga). As duas partes ficam ligadas pela quilha até o aço ceder. A tripulação e os passageiros têm 1,75 m, na escala do navio.
+
+Tocar de novo no meteoro troca o tamanho: P, M ou G. A onda que ele levanta é proporcional (9, 24 e 52 m).
+
 Os sons ficam em `som/`. Para trocar um som, ponha outro mp3 com o mesmo nome.
 
 ## Física
