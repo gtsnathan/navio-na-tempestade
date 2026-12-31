@@ -12,6 +12,14 @@ Porta-contêineres (400 m), superpetroleiro (458 m), navio de cruzeiro (365 m), 
 
 Quatro níveis de mar: agitado (ondas de 3,3 m), tempestade (7,5 m), ondas gigantes (13 m) e furacão (18 m). O botão do navio, no topo, abre a escolha.
 
+## Afundar
+
+O botão Afundar abre as ferramentas: dinamite, onda gigante, puxar, implosão, torpedo, iceberg, canhão, mina, raio, meteoro, redemoinho, kraken e consertar. Escolha uma e toque no navio ou no mar.
+
+O casco tem 13 compartimentos. A água entra pelos rombos conforme a pressão, passa de um para outro e muda o trim e a banda. Quando a viga do casco não aguenta o esforço, o navio trinca, parte ao meio e as duas partes afundam separadas até o fundo.
+
+Os sons ficam em `som/`. Para trocar um som, ponha outro mp3 com o mesmo nome.
+
 ## Física
 
 - Ondas do espectro JONSWAP, com a velocidade real de águas profundas.
