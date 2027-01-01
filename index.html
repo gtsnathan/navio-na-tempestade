@@ -1173,7 +1173,7 @@
     for (i = 0; i < N; i++) { // tabela de área submersa por calado em cada seção
       var x = (i - 6) * DS, area = [0], T = Math.max(0, Math.min(1, (x / K + 32) / 63.5)), full = deckY(d, T) + d.bul + d.T, top = deckY(d, T);
       for (j = 1; j <= DEEP; j++) { var y = j * dz, v = Math.min(1, y / full); area.push(area[j - 1] + 2 * halfBeam(d, T, v) * dz * (y <= full ? 1 : 0.6)); }
-      st.push({ z: x, area: area, rest: 0, wet: 0, rel: 0, top: top, W: 0, hole: 0, hy: 0, sd: 0, weak: 0, a: 0 });
+      st.push({ z: x, area: area, rest: 0, wet: 0, rel: 0, top: top, W: 0, lv: 0, sub: 0, hole: 0, hy: 0, sd: 0, weak: 0, a: 0 });
     }
     function A(s, w) { if (w <= 0) return 0; var q = Math.min(DEEP - 0.001, w / dz), k = q | 0; return s.area[k] + (s.area[k + 1] - s.area[k]) * (q - k); }
     st.forEach(function (s) { s.cap = A(s, d.T + s.top); s.rest = A(s, d.T); });
@@ -1183,12 +1183,12 @@
     var CR = (U / RT) * (0.045 + 0.02 * U) * q / (U * U), bowTop = 0.87 * (d.T + deckY(d, 0.08));
     var GM = d.GM, KX = 0.38 * d.B, W0 = Math.sqrt(GRAV * GM / (KX * KX * 1.25));
     var p = { u: 0, v: 0, r: 0, y: 0, vy: 0, th: 0, q: 0, ph: 0, w: 0, n: 0, slam: 0, prop: 1, shake: 0, green: 0, last: -9, flooded: 0, inflow: 0, stress: 0, bz: 0, engine: 0, list: 0, pull: null, touch: false, dmg: false };
-    p.reset = function (t) { p.u = p.v = p.r = p.y = p.vy = p.th = p.q = p.ph = p.w = p.n = p.slam = p.shake = p.green = 0; p.last = -9; p.y = waveFeel(0, 0, t || 0, o).h * Math.max(0, 1 - d.L / sea.len); st.forEach(function (s) { s.wet = d.T; s.W = s.hole = s.sd = s.weak = 0; }); p.flooded = p.inflow = p.stress = p.engine = p.list = 0; p.pull = null; p.touch = p.dmg = false; bodies = joint = null; p.free = 0; };
+    p.reset = function (t) { p.u = p.v = p.r = p.y = p.vy = p.th = p.q = p.ph = p.w = p.n = p.slam = p.shake = p.green = 0; p.last = -9; p.y = waveFeel(0, 0, t || 0, o).h * Math.max(0, 1 - d.L / sea.len); st.forEach(function (s) { s.wet = d.T; s.W = s.hole = s.sd = s.weak = s.lv = s.sub = 0; }); p.flooded = p.inflow = p.stress = p.engine = p.list = 0; p.pull = null; p.touch = p.dmg = false; bodies = joint = null; p.free = 0; };
     var bodies = null, joint = null, capT = 0; p.free = 0; p.mom = 1; p.zg = zg; st.forEach(function (s) { capT += s.cap; });
     function idx(z) { return Math.max(0, Math.min(N - 1, Math.round(z / DS + 6))); }
     // rombo: seção, altura, bordo e gravidade; "weak" é quanto a viga do casco perdeu
     p.open = function (z, y, side, sev, weak, r) {
-      p.dmg = true; var c = z / DS + 6, sp = Math.max(0.75, r / DS);
+      p.dmg = true; var c = z / DS + 6, sp = Math.max(0.6, r / DS * 0.8);
       st.forEach(function (s, i) { var k = Math.exp(-Math.pow((i - c) / sp, 2)); if (k < 0.12) return; s.hy = s.hole > 0.02 ? Math.min(s.hy, y) : y; s.hole = Math.min(3, s.hole + sev * k); s.sd = Math.max(-1, Math.min(1, s.sd + side * sev * k * 0.6)); s.weak += weak * k; });
     };
     p.kick = function (l, k, wet) { p.vy += (wet ? 0.7 : -0.8) * k; p.w += (wet ? 1 : -1) * Math.sign(l.x) * 0.05 * k; p.q += (l.z > 0 ? -1 : 1) * (wet ? 0.012 : -0.007) * k; };
@@ -1199,21 +1199,21 @@
       var inn = 0, tot = 0, sd = 0, i, s, f, lvl, q;
       for (i = 0; i < N; i++) {
         s = st[i]; f = s.W / s.cap; lvl = s.wet - d.T; q = 0;
-        if (s.hole > 0) { var head = lvl - s.hy; if (head > 0) q += 0.016 * s.hole * Math.sqrt(Math.min(3, head / d.T + 0.08)); }
-        if (lvl > s.top + d.bul + 0.5) q += 0.02 * Math.min(2.2, 0.3 + (lvl - s.top) / (d.F + 4));
+        s.lv += (lvl - s.lv) * Math.min(1, dt * 0.35); var inn2 = f * (d.T + s.top) - d.T, head = s.lv - Math.max(s.hy, inn2); if (s.hole > 0 && head > 0) q += 0.016 * Math.min(2.2, s.hole) * Math.sqrt(Math.min(2, head / d.T)); else if (s.hole > 0 && f > 0 && inn2 > s.lv) q -= 0.01 * Math.min(1, s.hole) * Math.min(1, (inn2 - s.lv) / d.T * 4);
+        s.sub = Math.max(0, Math.min(1, s.sub + dt * (lvl > s.top + d.bul + 0.5 ? 0.16 : -0.3))); if (s.sub > 0.6 && p.flooded > 0.06) q += 0.016 * Math.min(1.8, 0.3 + Math.max(0, s.lv - s.top) / (d.F + 4));
         if (bodies && Math.abs(i - bodies.cut) < 1.1) q += 0.10 * (joint ? joint.wear * 0.12 : Math.min(1, 0.12 + (p.free += dt) * 0.022));
-        q *= Math.max(0, 1 - f / 0.97); if (!p.holed0 && f > 0) q -= 0.006; inn += Math.max(0, q); s.W = Math.max(0, Math.min(s.cap * 0.97, s.W + q * s.cap * dt));
+        q *= Math.max(0, 1 - f / 0.97); if (f > 0 && s.hole < 0.12 && s.sub < 0.3 && !bodies) q -= 0.007; inn += Math.max(0, q); s.W = Math.max(0, Math.min(s.cap * 0.97, s.W + q * s.cap * dt));
       }
-      for (i = 0; i < N - 1; i++) { if (bodies && !joint && i < bodies.cut && i + 1 > bodies.cut) continue; var A0 = st[i], B0 = st[i + 1], df = A0.W / A0.cap - B0.W / B0.cap, hi = df > 0 ? A0 : B0, lo = df > 0 ? B0 : A0, fh = hi.W / hi.cap; if (fh > 0.84) { var m = 0.16 * (fh - 0.84) * Math.min(1, Math.abs(df) * 3) * lo.cap * dt; hi.W -= m; lo.W += m; } }
+      for (i = 0; i < N - 1; i++) { if (bodies && !joint && i < bodies.cut && i + 1 > bodies.cut) continue; var A0 = st[i], B0 = st[i + 1], df = A0.W / A0.cap - B0.W / B0.cap, hi = df > 0 ? A0 : B0, lo = df > 0 ? B0 : A0, fh = hi.W / hi.cap, lim2 = bodies && !joint ? 0.40 : 0.86; if (fh > lim2) { var m = (bodies && !joint ? 0.05 : 0.16) * (fh - lim2) * Math.min(1, Math.abs(df) * 3) * lo.cap * dt; hi.W -= m; lo.W += m; } }
       for (i = 0; i < N; i++) { tot += st[i].W; sd += st[i].sd * st[i].W; }
       p.holed0 = p.holed(); p.flooded = tot / capT; p.inflow = inn / N; p.engine = Math.max(st[8].W / st[8].cap, st[7].W / st[7].cap) * 1.4;
       var want = Math.max(-0.75, Math.min(0.75, -sd / capT * 2.0)) * Math.min(1, 1.2 - p.flooded); p.list += (want - p.list) * Math.min(1, dt * 0.25);
     }
     // momento fletor ao longo do casco; passa de 1 quando a viga não aguenta
-    var LIM = 0.036 * Math.pow(269 / d.L, 0.35) * (d.L < 100 ? 4 : 1);
+    var LIM = 0.062 * Math.pow(269 / d.L, 0.35) * (d.L < 100 ? 4 : 1);
     function bending(dt) {
-      var sh = 0, m = 0, best = 0, bz = 0, net = 0, wk = 0; st.forEach(function (s) { wk += s.weak; }); wk = Math.min(1, 0.32 + wk * 0.16 + p.flooded * 2.6); st.forEach(function (s) { net += s.a - s.W - s.rest; }); net /= N;
-      for (var i = 0; i < N; i++) { var s = st[i]; sh += (s.a - s.W - s.rest - net) * DS; m += sh * DS; var k = wk * Math.abs(m) / (vol * d.L * LIM) * (1 + s.weak * 0.4) + Math.max(0, s.weak - 2.4) * 0.6; if (i > 2 && i < N - 3 && k > best) { best = k; bz = s.z; p.mom = Math.abs(m); } }
+      var sh = 0, m = 0, best = 0, bz = 0, net = 0, wk = 0; st.forEach(function (s) { wk += s.weak; }); wk = Math.min(1, 0.15 + wk * 0.05 + p.flooded * 2.4); st.forEach(function (s) { net += s.a - s.W - s.rest; }); net /= N;
+      for (var i = 0; i < N; i++) { var s = st[i]; sh += (s.a - s.W - s.rest - net) * DS; m += sh * DS; var k = wk * Math.abs(m) / (vol * d.L * LIM) * (1 + s.weak * 0.16) + Math.max(0, s.weak - 4.2) * 0.5; k *= 1 + (d.L > 100 && p.flooded > 0.25 ? Math.max(0, Math.abs(p.th) - 0.10) * 16 : 0); if (i > 2 && i < N - 3 && k > best) { best = k; bz = s.z; p.mom = Math.abs(m); } }
       p.stress += (best - p.stress) * Math.min(1, dt * 0.7); p.bz = bz;
     }
     p.parted = function () { return !joint; };
@@ -1258,7 +1258,7 @@
         waveFeel(px - fx * s.z, pz - fz * s.z, t, o);
         var bottom = p.y - d.T * Math.max(0.3, Math.cos(p.th)) - arm * Math.sin(p.th), a = A(s, o.h - bottom), wet = o.h - bottom;
         var vs = p.vy - arm * p.q, c = Math.min(1, a / (0.47 * MID)) * MID * 0.39 * WH * DS, rel = o.v - vs + p.th * p.u + (o.sx * fx + o.sz * fz) * p.u;
-        if (p.dmg) { a = Math.min(a, s.cap); s.a = a; a -= s.W; a += ground(bottom, s, vs); if (p.pull) a -= vol / DS * p.pull.f * Math.max(0, 1 - Math.abs(s.z - p.pull.z) / (d.L * 0.2)) / 2.6; }
+        if (p.dmg) { a = Math.min(a, s.cap * (1 + 0.5 * Math.max(0, 1 - p.flooded * 2.5))); s.a = a; a -= s.W; a += ground(bottom, s, vs); if (p.pull) a -= vol / DS * p.pull.f * Math.max(0, 1 - Math.abs(s.z - p.pull.z) / (d.L * 0.2)) / 2.6; }
         F += GRAV * a * DS; M -= GRAV * a * DS * arm * Math.cos(p.th); D += c * (o.v - vs); Q -= c * (o.v - vs) * arm;
         // batida de proa: a seção reentra na água depressa
         if (i < 2 && s.wet < 0.68 * d.T && wet >= 0.68 * d.T && rel > 2.4 && t - p.last > 1.5) { p.slam = rel; p.last = t; }
@@ -2039,7 +2039,7 @@
     var M = inMats(), S = new THREE.Group(), r = seeded(dir > 0 ? 71 : 29), H = SHIP.T + SHIP.F, big = SHIP.L > 100, DH = big ? 3.3 : 2.5, D = big ? Math.min(20, 7 + SHIP.B * 0.2) : 4.5, t = zb / SHIP.L + 0.5, rooms = [], id = SHIP.id;
     var hold = { conteiner: 1, petroleiro: 1, mineraleiro: 1, cargueiro: 1 }[id], nHull = Math.max(2, Math.floor((H - 0.6) / DH)), nEng = id === 'titanic' ? 3 : 2, dh = (H - 0.6) / nHull;
     function bx(m, w, h, l, x, y, z) { var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(x, y + h / 2, z); S.add(o); return o; }
-    function half(y) { if (y <= SHIP.F) var hb = halfBeam(SHIP, t, (y + SHIP.T) / (SHIP.F + SHIP.T + 1)); return Math.min(hb, Math.max(hb * 0.74, hullW(y))) - 0.45; return cab(y); }
+    function half(y) { if (y <= SHIP.F) { var hb = halfBeam(SHIP, t, (y + SHIP.T) / (SHIP.F + SHIP.T + 1)); return Math.min(hb, Math.max(hb * 0.74, hullW(y))) - 0.45; } return cab(y); }
     // frente rasgada: cada pedaço de piso termina num ponto diferente
     function front(x, y) { return edge(x, y) + dir * (0.7 + r() * 1.6 * (big ? 1 : 0.4)); }
     function slab(y, w) { var n = Math.max(3, Math.round(w * 2 / 2.6)), dx = w * 2 / n; for (var i = 0; i < n; i++) { var x = -w + dx * (i + 0.5), f = front(x, y) - dir * r() * 1.1, e = zb + dir * D; bx(i % 5 === 2 ? M.steel : M.floor, dx + 0.02, 0.22, Math.abs(e - f), x, y - 0.22, (e + f) / 2); if (r() < 0.35) rod(S, MAT.dark, 0.06, x, y - 0.1, f, x + (r() - 0.5) * 2, y - 0.4 - r() * 1.8, f - dir * (0.5 + r() * 1.6)); } }
@@ -2209,7 +2209,7 @@
     W.holes.forEach(dropHole); W.holes = [];
     if (W.saved) W.saved.forEach(function (s) { if (s[0].attributes.position.array.length === s[1].length) { s[0].attributes.position.array.set(s[1]); s[0].attributes.position.needsUpdate = true; } });
     W.things.forEach(function (o) { if (o.m) scene.remove(o.m); }); boatsReset();
-    W.halves = W.bodies = W.piv = W.saved = null; W.hit = W.apart = W.down = W.ended = W.dive = W.bottom = W.lost = W.knock = false; W.fires = []; W.things = []; W.hinge = W.crackT = W.diveT = W.dark = W.cry = W.blast = 0; W.pw = 1;
+    W.halves = W.bodies = W.piv = W.saved = null; W.hit = W.apart = W.down = W.ended = W.dive = W.bottom = W.lost = W.knock = W.okMsg = false; W.calm = 0; W.fires = []; W.things = []; W.hinge = W.crackT = W.diveT = W.dark = W.cry = W.blast = 0; W.pw = 1;
     pt.p.forEach(function (p) { p.life = 0; }); deb.forEach(function (o, i) { o.life = 0; debMesh.setMatrixAt(i, mxT.makeScale(0, 0, 0)); }); debMesh.instanceMatrix.needsUpdate = true;
     xw.rg.w = 0; xw.pit.z = 0; xw.ring.y = 0; xw.ring.w = 0; BIG = Math.min(3.4, Math.pow(SHIP.L / 67, 0.62)); SEABED = Math.max(150, SHIP.L * 0.62);
     if (shipModel && !shipModel.parent) shipTilt.add(shipModel);
@@ -2380,7 +2380,7 @@
       var T0 = o.k === 'puxar' ? 2 : 1.35, D = xw.pit.w * (o.k === 'puxar' ? 0.42 : 0.3);
       if (o.t < T0) { q = o.t / T0; xw.pit.z = -D * q * q; if (o.k === 'implosao' && Math.random() < dt * 30) { tw = shipToWorld(o.l); emit('mist', tw.x + rnd(-30, 30), 2, tw.z + rnd(-30, 30), 0, -3, 0, BIG); } }
       else if (!o.hit) { o.hit = 1; ringWave(xw.pit.x, xw.pit.y, D * 0.8, 30); for (i = 0; i < 80; i++) { var a = Math.random() * 6.28; emit('water', xw.pit.x + Math.cos(a) * 5, 0, xw.pit.y + Math.sin(a) * 5, Math.cos(a) * rnd(1, 14), rnd(16, 46) * Math.sqrt(BIG) * 0.8, Math.sin(a) * rnd(1, 14), BIG * 1.8, 1.5); } play('splashao', 1); play('onda', 0.8);
-        if (o.k === 'implosao') { tw = shipToWorld(o.l); explode(tw, o.r, 1.5, { weak: 1.3 }); for (i = -2; i <= 2; i++) if (i) hurt(aimHull(new THREE.Vector3(i % 2 ? 1 : -1, 0, o.l.z + i * SHIP.L * 0.07), true), o.r * 0.5, 0.45, { weak: 0.25 }); play('range', 1); }
+        if (o.k === 'implosao') { tw = shipToWorld(o.l); explode(tw, o.r, 1.5, { weak: 0.6 }); for (i = -2; i <= 2; i++) if (i) hurt(aimHull(new THREE.Vector3(i % 2 ? 1 : -1, 0, o.l.z + i * SHIP.L * 0.07), true), o.r * 0.5, 0.45, { weak: 0.08 }); play('range', 1); }
         else { l = worldToShip(new THREE.Vector3(xw.pit.x, 0, xw.pit.y)); if (Math.abs(l.x) < SHIP.B * 2 && Math.abs(l.z) < SHIP.L * 0.6) { hurt(aimHull(l, true), SHIP.B * 0.25, 0.7, { weak: 0.8 }); phys.vy += 3; play('range', 1); play('estalo', 1); } } }
       else { xw.pit.z *= Math.exp(-dt * 4); if (xw.pit.z > -0.2) { xw.pit.z = 0; return true; } }
     } else if (o.k === 'redemoinho') {
@@ -2397,7 +2397,7 @@
       } if (o.z > SHIP.L * 0.5 + o.sz * 9) return true;
     } else if (o.k === 'kraken') {
       poseKraken(o, t); q = o.t > 2 && o.t < 10.5 ? 1 : 0; phys.pull = { z: o.z, f: q * (0.42 + 0.16 * Math.sin(t * 3)) }; if (q && !W.apart) phys.w += Math.sin(t * 1.6) * 0.12 * dt;
-      o.g -= dt; if (q && o.g < 0) { o.g = 1.15; l = aimHull(new THREE.Vector3(rnd(-1, 1), SHIP.F * 0.2, o.z + rnd(-0.16, 0.16) * SHIP.L), Math.random() < 0.7); hurt(l, SHIP.B * 0.2, 0.6, { weak: 0.5 }); play('estalo', 0.9); play('range', 0.9); phys.shake = 0.6; tw = shipToWorld(l); debris(tw.x, Math.max(3, tw.y), tw.z, 5, 1); for (i = 0; i < 12; i++) emit('water', tw.x, 1, tw.z, rnd(-6, 6), rnd(5, 17), rnd(-6, 6), BIG); }
+      o.g -= dt; if (q && o.g < 0) { o.g = 1.15; l = aimHull(new THREE.Vector3(rnd(-1, 1), SHIP.F * 0.2, o.z + rnd(-0.16, 0.16) * SHIP.L), Math.random() < 0.7); hurt(l, SHIP.B * 0.2, 0.5, { weak: 0.22 }); play('estalo', 0.9); play('range', 0.9); phys.shake = 0.6; tw = shipToWorld(l); debris(tw.x, Math.max(3, tw.y), tw.z, 5, 1); for (i = 0; i < 12; i++) emit('water', tw.x, 1, tw.z, rnd(-6, 6), rnd(5, 17), rnd(-6, 6), BIG); }
       if (o.t > 11.5 || W.apart && o.t > 3 && (o.t = Math.max(o.t, 10))) { if (o.t > 11.4) { phys.pull = null; return true; } }
     }
     return false;
@@ -2441,6 +2441,9 @@
       if (phys.parted()) breakApart();
     }
     if (W.bodies) poseHalves();
+
+    // as anteparas seguraram: avisa que continua flutuando
+    if (!W.halves && phys.flooded > 0.03 && phys.inflow < 0.0006 && Math.abs(phys.vy) < 4) { W.calm = (W.calm || 0) + dt; if (W.calm > 7 && !W.okMsg) { W.okMsg = true; showTip('As anteparas seguraram: ele segue flutuando com ' + Math.round(phys.flooded * 100) + '% de água.'); } } else { W.calm = 0; if (phys.inflow > 0.004) W.okMsg = false; }
 
     /* luzes: piscam e morrem quando a casa de máquinas alaga */
     if (phys.engine > 0.9 && !W.lost) { W.lost = true; W.dark = 4; play('luz', 0.8); if (!W.halves) showBanner('Máquinas alagadas', 'O navio está à deriva.'); }

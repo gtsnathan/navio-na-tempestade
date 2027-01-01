@@ -16,7 +16,7 @@ Quatro níveis de mar: agitado (ondas de 3,3 m), tempestade (7,5 m), ondas gigan
 
 O botão Afundar abre as ferramentas: dinamite, onda gigante, puxar, implosão, torpedo, iceberg, canhão, mina, raio, meteoro, redemoinho, kraken e consertar. Escolha uma e toque no navio ou no mar.
 
-O casco tem 13 compartimentos. A água entra pelos rombos conforme a pressão, passa de um para outro e muda o trim e a banda. Quando a viga do casco não aguenta o esforço, o navio trinca, parte ao meio e as duas partes afundam separadas até o fundo.
+O casco tem 13 compartimentos. A água entra pelos rombos conforme a pressão, passa de um para outro e muda o trim e a banda. Dentro do casco ela só sobe até o nível do mar, então com poucos compartimentos furados o navio inclina e continua flutuando. Quando a viga do casco não aguenta o esforço, o navio trinca, parte ao meio e as duas partes afundam separadas até o fundo.
 
 Ao rachar, o casco mostra o interior (cabines, caldeiras e carga). As duas partes ficam ligadas pela quilha até o aço ceder. A tripulação e os passageiros têm 1,75 m, na escala do navio.
 
